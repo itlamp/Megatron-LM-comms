@@ -1614,6 +1614,7 @@ def _add_data_args(parser):
                                 'Llama3Tokenizer',
                                 'MistralTokenizer',
                                 'TikTokenizer',
+                                'ChameleonTokenizer',
                                 'NullTokenizer'],
                        help='What type of tokenizer to use.')
     group.add_argument('--tokenizer-model', type=str, default=None,
