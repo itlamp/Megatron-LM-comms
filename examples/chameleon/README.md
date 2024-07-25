@@ -17,10 +17,12 @@ pip install -r examples/chameleon/requirements.txt
 
 For preprocessing Chameleon dataset, run the following:
 ```
-apt-get install zstd
+apt-get install zstd parallel
 pip install -r examples/chameleon/requirements_preprocess.txt
 ```
 
 Chameleon uses 3 dataset types for pretraining: text-only, text-image pairs and text-image interleaved.<br>
 Following are preprocessing scripts for example datasets:
-- [text-only](examples/chameleon/preprocess/preprocess_rp.sh)
+- [RP text-only](examples/chameleon/preprocess/preprocess_rp.sh)
+- [Laion text-image pairs](examples/chameleon/preprocess/preprocess_laion.sh)
+- [Obelics text-image interleaved](examples/chameleon/preprocess/preprocess_obelics.sh)
