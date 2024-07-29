@@ -108,6 +108,10 @@ class TransformerConfig(ModelParallelConfig):
     """Whether cross entropy loss is calculated over the actual number of non-padded tokens in the
     global batch, versus the default behavior of assuming all tokens are non-padded."""
 
+    attention_z_loss_coeff: float = 0.0
+    """Attention z-loss auxiliary loss coefficient.
+    Applied to regularize the partition function Z of the softmax function"""
+
     ####################
     # initialization
     ####################

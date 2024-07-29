@@ -1,3 +1,4 @@
+# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company
 # Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 
 
@@ -7,6 +8,7 @@ import torch
 from torch import Tensor
 
 from megatron.core import parallel_state, tensor_parallel
+from megatron.core.aux_loss import AuxLossAutoScaler
 from megatron.core.fusions.fused_softmax import FusedScaleMaskSoftmax
 from megatron.core.packed_seq_params import PackedSeqParams
 from megatron.core.transformer.enums import AttnMaskType
@@ -87,6 +89,9 @@ class DotProductAttention(MegatronModule):
             self.config.attention_dropout if attention_dropout is None else attention_dropout
         )
 
+        # Z-loss coefficient
+        self.z_loss_coeff = self.config.attention_z_loss_coeff
+
     def forward(
         self,
         query: Tensor,
@@ -152,6 +157,10 @@ class DotProductAttention(MegatronModule):
         # change view to [b, np, sq, sk]
         attention_scores = matmul_result.view(*output_size)
 
+        # optionally apply z-loss
+        # TODO: optimization - support variant of softmax that returns also probs and z
+        attention_scores = self.apply_z_loss(attention_scores, attention_mask)
+
         # ===========================
         # Attention probs and dropout
         # ===========================
@@ -203,3 +212,32 @@ class DotProductAttention(MegatronModule):
         context = context.view(*new_context_shape)
 
         return context
+
+    def apply_z_loss(self, scores, mask, z=None):
+        """Encourages the SoftMax partition function Z (see below) to remain small to enhance stability.
+           SoftMax(logits)[i] = (e^logits[i]) / Z , where Z = SUM(e^logits[i])
+
+        Args:
+            scores (torch.Tensor): The attention logits.
+            mask (torch.Tensor): The attention mask.
+            z (torch.Tensor, optional): Softmax partition function, SUM(e^logits[i]). Defaults to None.
+
+        Returns:
+            torch.Tensor: The logits after applying the z-loss.
+        """
+        if self.z_loss_coeff > 0.0:
+            # calculate z
+            if z is None:
+                masked_scores = attention_mask_func(scores, mask) if mask is not None else scores
+                z = torch.logsumexp(masked_scores, dim=-1)
+
+            # calculate z-loss
+            z_loss_coeff = self.z_loss_coeff / parallel_state.get_tensor_model_parallel_world_size()
+            z_loss = torch.mean(z ** 2) * z_loss_coeff
+
+            # TODO: support z-loss tracker
+
+            # handles z-loss backprop including applying required loss scaling
+            scores = AuxLossAutoScaler.apply(scores, z_loss)
+
+        return scores

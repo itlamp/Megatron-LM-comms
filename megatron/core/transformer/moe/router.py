@@ -1,3 +1,4 @@
+# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company
 # Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 
 from abc import ABC, abstractmethod
@@ -5,6 +6,7 @@ from abc import ABC, abstractmethod
 import torch
 
 from megatron.core import parallel_state
+from megatron.core.aux_loss import AuxLossAutoScaler
 from megatron.core.tensor_parallel import (
     gather_from_sequence_parallel_region,
     get_cuda_rng_tracker,
@@ -16,7 +18,6 @@ from megatron.core.tensor_parallel.random import (
 )
 from megatron.core.transformer.module import MegatronModule
 from megatron.core.transformer.moe.moe_utils import (
-    MoEAuxLossAutoScaler,
     save_to_aux_losses_tracker,
     sinkhorn,
     switch_load_balancing_loss_func,
@@ -204,7 +205,7 @@ class TopKRouter(Router):
             self.config.num_layers,
             reduce_group=sequence_partition_group,
         )
-        activation = MoEAuxLossAutoScaler.apply(activation, aux_loss)
+        activation = AuxLossAutoScaler.apply(activation, aux_loss)
         return activation
 
     def apply_z_loss(self, logits):
@@ -223,7 +224,7 @@ class TopKRouter(Router):
                 / parallel_state.get_tensor_and_context_parallel_world_size()
             )
             z_loss = z_loss_func(logits, moe_z_loss_coeff)
-            logits = MoEAuxLossAutoScaler.apply(logits, z_loss)
+            logits = AuxLossAutoScaler.apply(logits, z_loss)
             save_to_aux_losses_tracker(
                 "z_loss",
                 z_loss / moe_z_loss_coeff,
