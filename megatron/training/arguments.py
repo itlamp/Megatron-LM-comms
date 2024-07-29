@@ -983,6 +983,8 @@ def _add_logging_args(parser):
                        help='Path to save the wandb results locally.')
     group.add_argument('--logging-level', type=int, default=None,
                        help='Set default logging level')
+    group.add_argument('--attention-per-layer-logging', action='store_true',
+                       help='Enable per-layer logging for Attention, currently supports z loss.')
     return parser
 
 

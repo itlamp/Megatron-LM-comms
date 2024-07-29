@@ -2,6 +2,7 @@
 # Copyright (c) 2023, NVIDIA CORPORATION.  All rights reserved.
 
 import torch
+from megatron.core import parallel_state
 
 
 class AuxLossAutoScaler(torch.autograd.Function):
@@ -47,3 +48,110 @@ class AuxLossAutoScaler(torch.autograd.Function):
                                   Please ensure that the scale passed in matches the scale of the main_loss.
         """
         AuxLossAutoScaler.main_loss_backward_scale = scale
+
+
+def aux_losses_tracker_save(
+    tracker: dict,
+    name: str,
+    loss: torch.Tensor,
+    layer_number: int,
+    num_layers: int,
+    reduce_group: torch.distributed.ProcessGroup = None,
+    avg_group: torch.distributed.ProcessGroup = None,
+):
+    """Save the auxiliary loss for logging.
+    Args:
+        tracker (dict): The auxiliary losses dictionary to save 'name' to.
+        name (str): The name of the loss.
+        loss (torch.Tensor): The loss tensor.
+        layer_number (int): Layer index of the loss.
+        num_layers (int): The number of total layers.
+        reduce_group (torch.distributed.ProcessGroup): The group for reducing the loss.
+        avg_group (torch.distributed.ProcessGroup): The group for averaging the loss.
+    """
+    # Skip aux loss logging if layer_number is None.
+    if layer_number is None:
+        return
+
+    if name not in tracker:
+        tracker[name] = {}
+        tracker[name]["values"] = torch.zeros(num_layers, device=loss.device)
+    tracker[name]["values"][layer_number - 1] += loss.detach()  # Aggregate the loss for the layer.
+    tracker[name]["reduce_group"] = reduce_group
+    tracker[name]["avg_group"] = avg_group
+
+
+def _aux_losses_tracker_clear(tracker: dict):
+    """Clear the auxiliary losses.
+    Args:
+        tracker (dict): The auxiliary losses dictionary to clear.
+    """
+    for name in tracker:
+        tracker[name]["values"].zero_()
+        tracker[name]["reduce_group"] = None
+        tracker[name]["avg_group"] = None
+
+
+def _aux_losses_tracker_reduce_across_ranks(tracker: dict):
+    """Collect and reduce the auxiliary losses across ranks.
+    Args:
+        tracker (dict): The auxiliary losses dictionary to sum up.
+    """
+    for name in tracker:
+        values = tracker[name]["values"]
+        # Collect aux losses across PP.
+        torch.distributed.all_reduce(
+            values, group=parallel_state.get_pipeline_model_parallel_group()
+        )
+        # Reduce aux losses across ranks.
+        if tracker[name].get('reduce_group') is not None:
+            torch.distributed.all_reduce(values, group=tracker[name].get('reduce_group'))
+        if tracker[name].get('avg_group') is not None:
+            torch.distributed.all_reduce(
+                values,
+                group=tracker[name]['avg_group'],
+                op=torch.distributed.ReduceOp.AVG,
+            )
+
+
+def aux_losses_tracker_track_metrics(
+        tracker: dict, loss_scale, iteration, writer, wandb_writer=None, total_loss_dict=None,
+        per_layer_logging=False, per_layer_prefix=None,
+):
+    # Aux loss logging
+    _aux_losses_tracker_reduce_across_ranks(tracker)
+    if writer is not None:
+        aux_losses = {k: v['values'].float() * loss_scale for k, v in tracker.items()}
+        for name, loss_list in aux_losses.items():
+            if total_loss_dict is not None:
+                if name not in total_loss_dict:
+                    total_loss_dict[name] = loss_list.mean()
+                else:
+                    total_loss_dict[name] += loss_list.mean()
+
+            per_layer_prefix = per_layer_prefix if per_layer_prefix is not None else ''
+
+            # currently when using add_scalars,
+            # torch.utils.add_scalars makes each timer its own run, which
+            # pollutes the runs list, so we just add each as a scalar
+            writer.add_scalar(name, loss_list.mean(), iteration)
+            if per_layer_logging:
+                for i, loss in enumerate(loss_list.tolist()):
+                    scaler_name = f'{per_layer_prefix}{name}_layer_{i}'
+                    writer.add_scalar(scaler_name, loss, iteration)
+
+            # W&B logging lacks support for logging multiple scalars simultaneously.
+            # As a workaround, we log each scalar individually first, then we can create
+            # a custom panel to manually group them to a single plot.
+            if wandb_writer:
+                wandb_writer.log({f"{name}": loss_list.mean()}, iteration)
+                if per_layer_logging:
+                    wandb_writer.log(
+                        {
+                            f"{per_layer_prefix}{name}_layer_{i}": loss
+                            for i, loss in enumerate(loss_list.tolist())
+                        },
+                        iteration,
+                    )
+
+    _aux_losses_tracker_clear(tracker)

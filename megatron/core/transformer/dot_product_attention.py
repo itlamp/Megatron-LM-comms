@@ -8,7 +8,11 @@ import torch
 from torch import Tensor
 
 from megatron.core import parallel_state, tensor_parallel
-from megatron.core.aux_loss import AuxLossAutoScaler
+from megatron.core.aux_loss import (
+    AuxLossAutoScaler,
+    aux_losses_tracker_save,
+    aux_losses_tracker_track_metrics
+)
 from megatron.core.fusions.fused_softmax import FusedScaleMaskSoftmax
 from megatron.core.packed_seq_params import PackedSeqParams
 from megatron.core.transformer.enums import AttnMaskType
@@ -235,9 +239,42 @@ class DotProductAttention(MegatronModule):
             z_loss_coeff = self.z_loss_coeff / parallel_state.get_tensor_model_parallel_world_size()
             z_loss = torch.mean(z ** 2) * z_loss_coeff
 
-            # TODO: support z-loss tracker
+            # divide by dp here and then use "reduce_group" to reduce-sum over dp group
+            dp = parallel_state.get_data_parallel_world_size()
+            save_to_attention_z_loss_tracker(
+                "attention_z_loss",
+                z_loss / (z_loss_coeff * dp),
+                self.layer_number,
+                self.config.num_layers,
+            )
 
             # handles z-loss backprop including applying required loss scaling
             scores = AuxLossAutoScaler.apply(scores, z_loss)
 
         return scores
+
+
+def _get_attention_z_loss_tracker():
+    """Return the auxiliary losses."""
+    return parallel_state._ATTENTION_Z_LOSS_LOGGING_TRACKER
+
+
+def save_to_attention_z_loss_tracker(name: str, loss: torch.Tensor, layer_number: int, num_layers: int):
+    """Save the attention z-loss tracker for logging.
+    Args:
+        name (str): The name of the loss.
+        loss (torch.Tensor): The loss tensor.
+        layer_number (int): Layer index of the loss.
+        num_layers (int): The number of total layers.
+    """
+    tracker = _get_attention_z_loss_tracker()
+    aux_losses_tracker_save(tracker, name, loss, layer_number, num_layers,
+                            reduce_group=parallel_state.get_data_parallel_group())
+
+
+def track_attention_z_loss_metrics(
+    loss_scale, iteration, writer, wandb_writer=None, total_loss_dict=None, per_layer_logging=False
+):
+    tracker = _get_attention_z_loss_tracker()
+    aux_losses_tracker_track_metrics(tracker, loss_scale, iteration, writer, wandb_writer, total_loss_dict,
+                                     per_layer_logging, per_layer_prefix='attention_z_loss/')
