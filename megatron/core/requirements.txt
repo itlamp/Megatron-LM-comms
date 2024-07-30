@@ -1,1 +1,13 @@
 torch
+einops
+datasets
+git+https://github.com/meta-llama/llama3
+mistral-common
+nltk
+pybind11
+regex
+sentencepiece
+tensorstore
+tiktoken
+transformers
+zarr

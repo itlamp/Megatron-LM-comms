@@ -1,0 +1,55 @@
+common:
+  testRepos:
+    - repository: nic_kmd
+    - repository: automation
+    - repository: habanalabs
+    - repository: pytorch-training-tests
+    - repository: pytorch-integration
+    - repository: pytorch-fork
+    - repository: event_tests_plugin
+    - repository: model_garden
+    - repository: fairseq-fork
+    - repository: optimum-habana-fork
+    - repository: Megatron-LM-fork
+    - repository: huda
+  dependencies:
+    - CODEC
+    - COMPLEX_GUID
+    - HCL
+    - HL_THUNK
+    - MEDIA
+    - PT_FORK
+    - PYTORCH_MODULES
+    - RDMA_CORE
+    - SWTOOLS_SDK
+    - SYNAPSE
+    - HUDA
+    - SYNAPSE_UTILS
+    - TPC_KERNELS
+  config:
+    testCommand: "${HABANA_SOFTWARE_STACK}/pytorch-training-tests/tests/torch_training_tests/k8s_container/common/pt_test_executor.sh"
+    testXMLOutputKey: "--junit_xml"
+    loadLKD: true
+    saveToFileBeatMount: true
+    releaseFlag: false
+    JOB_SCENARIO: "pt_acc_promote_8x"
+  envVars:
+    LD_LIBRARY_PATH: "${LD_LIBRARY_PATH}:${HOME}/.venv/lib/${__python_cmd}/site-packages/torch/lib:$(${__python_cmd} -c 'import habana_frameworks.torch.lib; print(habana_frameworks.torch.lib.__path__[0]);')"
+    CI_WORKSPACE_TO_TOX: "${WORKSPACE}"
+    LD_PRELOAD: "/lib/x86_64-linux-gnu/libtcmalloc.so.4"
+    JOB_SCENARIO: pt_perf_promote_8x_g2
+  preTestStages:
+    enable weka:
+      command: "sudo systemctl start mnt-weka.mount"
+      runOutsideDocker: true
+    Install Python test dependencies:
+      command: 'apt remove python3-mpi4py -y; __check_pytorch_dev_py_deps; __check_pytest_dev_py_deps'
+    Update PyTorch module:
+      command: install_pytorch_whls
+    Install huda:
+      command: ${__pip_cmd} install -r ${GPU_MIGRATION_ROOT_PATH}/requirements.txt; ${__pip_cmd} install -U ${GPU_MIGRATION_RELEASE_BUILD}/*.whl
+testsMap:
+  Test_Megatron_LM_fork_gaudi2_asic_8cards_promote_llama_mlm_short_accuracy:
+    stages:
+      pt_short_accuracy_promote_llama2_7b_mlm_8x_g2:
+        filter: "${HABANA_SOFTWARE_STACK}/pytorch-training-tests/tests/torch_training_tests/k8s_container/gaudi2/8x/promote/pt_short_accuracy_promote_llama2_7b_mlm_8x_g2 --job_scenario pt_acc_promote_8x_g2"

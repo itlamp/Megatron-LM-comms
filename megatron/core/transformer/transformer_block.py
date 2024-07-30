@@ -14,6 +14,12 @@ from megatron.core.dist_checkpointing.mapping import ShardedStateDict
 from megatron.core.dist_checkpointing.utils import replace_prefix_for_sharding
 from megatron.core.fusions.fused_layer_norm import FusedLayerNorm
 from megatron.core.packed_seq_params import PackedSeqParams
+
+try:
+    from megatron.core.transformer.custom_layers.habana_transformer_engine import HabanaTEDelayedScaling
+except:
+    print("Could not import Habana Transformer Engine")
+
 from megatron.core.transformer.enums import AttnMaskType
 from megatron.core.transformer.module import MegatronModule
 from megatron.core.transformer.spec_utils import ModuleSpec, build_module
@@ -370,26 +376,48 @@ class TransformerBlock(MegatronModule):
             rng_context = nullcontext()
 
         if self.config.fp8:
-            import transformer_engine  # To keep out TE dependency when not training in fp8
+            if is_real_cuda_device_available():
+                import transformer_engine  # To keep out TE dependency when not training in fp8
 
-            if self.config.fp8 == "e4m3":
-                fp8_format = transformer_engine.common.recipe.Format.E4M3
-            elif self.config.fp8 == "hybrid":
-                fp8_format = transformer_engine.common.recipe.Format.HYBRID
+                if self.config.fp8 == "e4m3":
+                    fp8_format = transformer_engine.common.recipe.Format.E4M3
+                elif self.config.fp8 == "hybrid":
+                    fp8_format = transformer_engine.common.recipe.Format.HYBRID
+                else:
+                    raise ValueError("E4M3 and HYBRID are the only supported FP8 formats.")
+
+                fp8_recipe = TEDelayedScaling(
+                    config=self.config,
+                    fp8_format=fp8_format,
+                    override_linear_precision=(False, False, not self.config.fp8_wgrad),
+                )
+                fp8_group = None
+                if parallel_state.model_parallel_is_initialized():
+                    fp8_group = parallel_state.get_amax_reduction_group(with_context_parallel=True)
+                fp8_context = transformer_engine.pytorch.fp8_autocast(
+                    enabled=True, fp8_recipe=fp8_recipe, fp8_group=fp8_group
+                )
             else:
-                raise ValueError("E4M3 and HYBRID are the only supported FP8 formats.")
+                import habana_transformer_engine
 
-            fp8_recipe = TEDelayedScaling(
-                config=self.config,
-                fp8_format=fp8_format,
-                override_linear_precision=(False, False, not self.config.fp8_wgrad),
-            )
-            fp8_group = None
-            if parallel_state.model_parallel_is_initialized():
-                fp8_group = parallel_state.get_amax_reduction_group(with_context_parallel=True)
-            fp8_context = transformer_engine.pytorch.fp8_autocast(
-                enabled=True, fp8_recipe=fp8_recipe, fp8_group=fp8_group
-            )
+                if self.config.fp8 == "e5m2":
+                    fp8_format = habana_transformer_engine.recipe.Format.E5M2
+                elif self.config.fp8 == "hybrid":
+                    fp8_format = habana_transformer_engine.recipe.Format.HYBRID
+                else:
+                    raise ValueError("E5M2 and HYBRID are the only supported FP8 formats.")
+
+                fp8_recipe = HabanaTEDelayedScaling(
+                    config=self.config,
+                    fp8_format=fp8_format,
+                    override_linear_precision=habana_transformer_engine.recipe._OverrideLinearPrecision(False, False, not self.config.fp8_wgrad),
+                )
+                fp8_group = None
+                if parallel_state.model_parallel_is_initialized():
+                    fp8_group = parallel_state.get_amax_reduction_group(with_context_parallel=False)
+                fp8_context = habana_transformer_engine.fp8_autocast(
+                    enabled=True, fp8_recipe=fp8_recipe, fp8_group=fp8_group
+                )
         else:
             fp8_context = nullcontext()
 

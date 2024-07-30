@@ -1,3 +1,4 @@
+# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
 import types
@@ -154,6 +155,18 @@ class TransformerConfig(ModelParallelConfig):
     apply_rope_fusion: bool = False
     """If True, use fused RoPE kernel."""
 
+    use_fused_rmsnorm: bool = True
+    """If True, use Fused RMSNorm kernel."""
+
+    use_fused_sdpa: bool = True
+    """If True, Enable Fused Scaled Dot Product Attention."""
+
+    use_fused_sdpa_with_recompute: bool = False
+    """If True, Enable Fused Scaled Dot Product Attention with recompute."""
+
+    use_fast_softmax: bool = False
+    """If True, Enable fast softmax in Fused Scaled Dot Product Attention."""
+
     ####################
     # activation recomputation
     ####################
@@ -217,6 +230,9 @@ class TransformerConfig(ModelParallelConfig):
 
     fp8_multi_head_attention: bool = False
     """When set to True, use the FP8 implementation of Multi Head Attention."""
+
+    fp8_amax_reduce: bool = False
+    """Sync amax between workers"""
 
     ####################
     # MoE related

@@ -28,10 +28,10 @@ def collect_train_test_metrics(logs_dir, index):
 class TestCIPipeline:
     margin_loss = 0.005
     allow_nondeterministic = bool(int(ALLOW_NONDETERMINISTIC))
-    train_metrics_100 = collect_train_test_metrics(LOGS_DIR, 0)
-    train_metrics_50_to_100 = collect_train_test_metrics(LOGS_DIR, 1)
 
     def _test_helper(self, loss_type, test_type):
+        train_metrics_100 = collect_train_test_metrics(LOGS_DIR, 0)
+        train_metrics_50_to_100 = collect_train_test_metrics(LOGS_DIR, 1)
         expected = self.train_metrics_100[loss_type]
         assert (
             len(expected) == 100 // STEP_INTERVAL

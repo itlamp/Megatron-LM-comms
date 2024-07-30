@@ -31,7 +31,7 @@ METRIC_TO_THRESHOLD = {
     "lm loss": 0.05
 }
 
-ALLOW_NONDETERMINISTIC = bool(int(os.getenv("NVTE_ALLOW_NONDETERMINISTIC_ALGO")))
+ALLOW_NONDETERMINISTIC = bool(int(os.getenv("NVTE_ALLOW_NONDETERMINISTIC_ALGO", "0")))
 LOGS_DIR = os.getenv("LOGS_DIR")
 
 def read_tb_logs_as_list(path, index=0):

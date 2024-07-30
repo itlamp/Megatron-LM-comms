@@ -1,0 +1,9 @@
+orchestratorConfig:
+  cron: "H H/4 * * *"
+  testConfig:
+    - testToLaunch: Megatron_LM_fork/Tests/Test_Megatron_LM_fork_gaudi2_asic_8cards_promote_llama_mlm_short_accuracy
+      silentMode: true
+    - testToLaunch: Megatron_LM_fork/Tests/Test_Megatron_LM_fork_gaudi2_asic_8cards_promote_llama_mlm_short_perf
+      silentMode: true
+stepConfig:
+  jobTimeout: '250'

@@ -1,0 +1,5 @@
+launchers:
+- testToLaunch: Megatron_LM_fork/Tests/Test_Megatron_LM_fork_gaudi2_asic_llama_mlm_1x_lazy
+  silentMode: false
+  gerritTriggerMap:
+  - repository: Megatron-LM-fork
