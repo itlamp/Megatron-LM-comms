@@ -447,6 +447,9 @@ def validate_args(args, defaults={}):
         assert args.start_weight_decay is not None
         assert args.end_weight_decay is not None
 
+    assert not args.apply_norm_post_sub_block or not args.bias_dropout_fusion, \
+        f'Argument --apply-norm-post-sub-block requires setting --no-bias-dropout-fusion'
+
     TORCH_MAJOR = int(torch.__version__.split('.')[0])
     TORCH_MINOR = int(torch.__version__.split('.')[1])
     # Persistent fused layer norm.
@@ -842,6 +845,11 @@ def _add_network_size_args(parser):
                        action='store_true',
                        help='If set, use original BERT residula connection '
                        'ordering.')
+    group.add_argument('--apply-norm-post-sub-block',
+                       action='store_true',
+                       help='If set, use the following normalization ordering: '
+                            'hidden = x + attention_norm(attention(x)), '
+                            'output = hidden + ffn_norm(feed_forward(hidden)).')
     group.add_argument('--openai-gelu', action='store_true',
                        help='Use OpenAIs GeLU implementation. This option'
                        'should not be used unless for backward compatibility'

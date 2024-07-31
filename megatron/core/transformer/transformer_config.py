@@ -54,6 +54,11 @@ class TransformerConfig(ModelParallelConfig):
     apply_residual_connection_post_layernorm: bool = False
     """If True, uses the original BERT residule connection ordering."""
 
+    apply_norm_post_sub_block: bool = False
+    """If set, use the following normalization ordering:
+    hidden = x + attention_norm(attention(x))
+    output = hidden + ffn_norm(feed_forward(hidden))"""
+
     layernorm_epsilon: float = 1e-5
     """Epsilon value for any LayerNorm operations."""
 

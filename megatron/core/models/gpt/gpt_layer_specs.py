@@ -1,7 +1,10 @@
 # Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
 # Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 
-from megatron.core.fusions.fused_bias_dropout import get_bias_dropout_add
+from megatron.core.fusions.fused_bias_dropout import (
+    get_bias_dropout_add,
+    get_bias_dropout_norm_add
+)
 from megatron.core.fusions.fused_dot_product_attention import FusedDotProductAttention
 from megatron.core.tensor_parallel.layers import ColumnParallelLinear, RowParallelLinear
 from megatron.core.transformer.attention import SelfAttention, SelfAttentionSubmodules
@@ -105,7 +108,7 @@ def get_gpt_layer_with_transformer_engine_spec(
 # Use this spec for an implementation using only modules in megatron core
 def get_gpt_layer_local_spec(
     num_experts: int = None, moe_grouped_gemm: bool = False, qk_layernorm: bool = False,
-    normalization_type: str = 'LayerNorm', enable_fsdpa: bool = False
+    normalization_type: str = 'LayerNorm', enable_fsdpa: bool = False, use_pre_norm = True
 ) -> ModuleSpec:
     mlp = _get_mlp_module_spec(
         use_te=False, num_experts=num_experts, moe_grouped_gemm=moe_grouped_gemm
@@ -122,6 +125,7 @@ def get_gpt_layer_local_spec(
         core_attention_class = DotProductAttention
     else:
         core_attention_class = FusedDotProductAttention
+    get_bda = get_bias_dropout_add if use_pre_norm else get_bias_dropout_norm_add
     return ModuleSpec(
         module=TransformerLayer,
         submodules=TransformerLayerSubmodules(
@@ -137,10 +141,10 @@ def get_gpt_layer_local_spec(
                     k_layernorm=LNImpl if qk_layernorm else IdentityOp,
                 ),
             ),
-            self_attn_bda=get_bias_dropout_add,
+            self_attn_bda=get_bda,
             pre_mlp_layernorm=normalization_class,
             mlp=mlp,
-            mlp_bda=get_bias_dropout_add,
+            mlp_bda=get_bda,
             sharded_state_dict_keys_map={
                 'input_layernorm.': 'self_attention.linear_qkv.layer_norm_',
                 'pre_mlp_layernorm.': 'mlp.linear_fc1.layer_norm_',
