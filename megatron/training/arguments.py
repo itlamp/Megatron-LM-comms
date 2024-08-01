@@ -50,6 +50,7 @@ def parse_args(extra_args_provider=None, ignore_unknown_args=False):
     parser = _add_retro_args(parser)
     parser = _add_experimental_args(parser)
     parser = _add_one_logger_args(parser)
+    parser = _add_pytorch_args(parser)
 
     # Custom arguments.
     if extra_args_provider is not None:
@@ -1873,5 +1874,15 @@ def _add_experimental_args(parser):
                        'pattern')
     group.add_argument('--yaml-cfg', type=str, default=None,
                        help = 'Config file to add additional arguments')
+
+    return parser
+
+def _add_pytorch_args(parser):
+    group = parser.add_argument_group(title='pytorch')
+
+    group.add_argument('--use-torch-compile',
+                       type=lambda x: x.lower() in ['true', '1'],
+                       default=False,
+                       help='Enable model compilation using torch.compile')
 
     return parser
