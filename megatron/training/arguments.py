@@ -1640,6 +1640,10 @@ def _add_data_args(parser):
                        help='Number of parallel threads per rank for dataset builder')
     group.add_argument('--s3-cache-path', type=str, default=None,
                        help='Path to cache index files when using s3 dataloader')
+    group.add_argument('--shuffle-each-epoch-separately', action='store_true',
+                       help='Shuffle each epoch separately. '
+                       'Ensures that each full epoch includes all samples once. '
+                       'Argument applies only to GPTDataset dataset.')
     return parser
 
 
