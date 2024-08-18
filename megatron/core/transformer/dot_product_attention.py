@@ -18,6 +18,7 @@ from megatron.core.packed_seq_params import PackedSeqParams
 from megatron.core.transformer.enums import AttnMaskType
 from megatron.core.transformer.module import MegatronModule
 from megatron.core.transformer.transformer_config import TransformerConfig
+from megatron.core.transformer.transformer_layer import get_transformer_layer_offset
 from megatron.core.transformer.utils import attention_mask_func
 from megatron.core.utils import divide
 
@@ -268,7 +269,9 @@ def save_to_attention_z_loss_tracker(name: str, loss: torch.Tensor, layer_number
         num_layers (int): The number of total layers.
     """
     tracker = _get_attention_z_loss_tracker()
-    aux_losses_tracker_save(tracker, name, loss, layer_number, num_layers,
+    layer_offset = get_transformer_layer_offset(num_layers)
+    global_layer_number = layer_offset + layer_number
+    aux_losses_tracker_save(tracker, name, loss, global_layer_number, num_layers,
                             reduce_group=parallel_state.get_data_parallel_group())
 
 
