@@ -35,8 +35,8 @@ HOSTSFILE=${HL_HOSTSFILE:-}
 CKP_ACT=${HL_CKP_ACT:-0}
 RECOMPUTE_NUM_LAYERS=${HL_RECOMPUTE_NUM_LAYERS:-1}
 LOG_INTERVAL=${HL_LOG_INTERVAL:-10}
-LLAMA_VER=${HL_LLAMA_VER:-2} # 1 for LLaMA and 2 for LLaMA 2
-LLAMA_MODEL_SIZE=${HL_LLAMA_MODEL_SIZE:-7}
+LLAMA_VER=${HL_LLAMA_VER:-3.1} # 1 for LLaMA, 2 for LLaMA 2 and 3.1 for LLaMA 3.1
+LLAMA_MODEL_SIZE=${HL_LLAMA_MODEL_SIZE:-8}
 DEVICES_PER_NODE=${HL_DEVICES_PER_NODE:-8}
 SEQ_PARALLEL=${HL_SEQ_PARALLEL:-1}
 OPTIMIZER=${HL_OPTIMIZER:-fusedadamw}
@@ -76,6 +76,9 @@ if [[ "${LLAMA_VER}" = "1" ]]; then
     GLOBAL_BATCH_SIZE=${HL_GBS:-2048} # microbatches in the pipeline (computed as `GLOBAL_BATCH / (DP * MICRO_BATCH)`) should be divisible by the PP
     MAX_SEQ_LEN=${HL_SEQ_LEN:-2048}
     TRAIN_ITERS=${HL_TRAIN_ITERS:-250000}
+    ADAM_EPS=1e-8
+    LR_WARMUP_ITERS=2000
+    ROTARY_BASE=10000
     if [[ "${LLAMA_MODEL_SIZE}" = "7" ]]; then
         HIDDEN_SIZE=4096
         NUM_HEADS=32
@@ -108,6 +111,9 @@ elif [[ "${LLAMA_VER}" = "2" ]]; then
     GLOBAL_BATCH_SIZE=${HL_GBS:-1024} # microbatches in the pipeline (computed as `GLOBAL_BATCH / (DP * MICRO_BATCH)`) should be divisible by the PP
     MAX_SEQ_LEN=${HL_SEQ_LEN:-4096}
     TRAIN_ITERS=${HL_TRAIN_ITERS:-500000}
+    ADAM_EPS=1e-8
+    LR_WARMUP_ITERS=2000
+    ROTARY_BASE=10000
     if [[ "${LLAMA_MODEL_SIZE}" = "7" ]]; then
         HIDDEN_SIZE=4096
         NUM_HEADS=32
@@ -142,6 +148,44 @@ elif [[ "${LLAMA_VER}" = "2" ]]; then
         MIN_LR=1.5e-5
     else
         echo "invalid LLAMA_MODEL_SIZE: ${LLAMA_MODEL_SIZE}"
+        exit 1
+    fi
+elif [ "${LLAMA_VER}" = "3.1" ]; then
+    GLOBAL_BATCH_SIZE=${HL_GBS:-2048} # microbatches in the pipeline (computed as `GLOBAL_BATCH / (DP * MICRO_BATCH)`) should be divisible by the PP
+    MAX_SEQ_LEN=${HL_SEQ_LEN:-8192}
+    TRAIN_ITERS=${HL_TRAIN_ITERS:-937500}
+    ADAM_EPS=1e-5
+    LR_WARMUP_ITERS=8000
+    ROTARY_BASE=500000
+    if [ "${LLAMA_MODEL_SIZE}" = "8" ]; then
+        # LLaMA3.1-8B model architecture
+        NUM_LAYERS=${HL_NUM_LAYERS:-32} # must be divisible by PP
+        HIDDEN_SIZE=4096
+        NUM_HEADS=32 # must be divisible by TP
+        NUM_QUERY_GROUPS=8 # must be divisible by TP
+        FFN_HIDDEN_SIZE=14336
+        LR=3e-4
+        MIN_LR=3e-6
+    elif [ "${LLAMA_MODEL_SIZE}" = "70" ]; then
+        # LLaMA3.1-70B model architecture
+        NUM_LAYERS=${HL_NUM_LAYERS:-80} # must be divisible by PP
+        HIDDEN_SIZE=8192
+        NUM_HEADS=64 # must be divisible by TP
+        NUM_QUERY_GROUPS=8 # must be divisible by TP
+        FFN_HIDDEN_SIZE=28672
+        LR=1.5e-4
+        MIN_LR=1.5e-6
+    elif [ "${LLAMA_MODEL_SIZE}" = "405" ]; then
+        # LLaMA3.1-405B model architecture
+        NUM_LAYERS=${HL_NUM_LAYERS:-126} # must be divisible by PP
+        HIDDEN_SIZE=16384
+        NUM_HEADS=128 # must be divisible by TP
+        NUM_QUERY_GROUPS=8 # must be divisible by TP
+        FFN_HIDDEN_SIZE=53248
+        LR=8e-5
+        MIN_LR=8e-7
+    else
+        echo "incorrect HL_LLAMA_MODEL_SIZE=$LLAMA_MODEL_SIZE is set"
         exit 1
     fi
 else
@@ -256,6 +300,7 @@ CMD="${CMD} \
     --num-query-groups ${NUM_QUERY_GROUPS} \
     --ffn-hidden-size ${FFN_HIDDEN_SIZE} \
     --position-embedding-type rope \
+    --rotary-base ${ROTARY_BASE} \
     --max-position-embeddings ${MAX_SEQ_LEN} \
     --normalization RMSNorm \
     --swiglu \
@@ -266,10 +311,10 @@ CMD="${CMD} \
     --clip-grad 1.0 \
     --adam-beta1 0.9 \
     --adam-beta2 0.95 \
-    --adam-eps 1e-8 \
+    --adam-eps ${ADAM_EPS} \
     --lr ${LR} \
     --lr-decay-style cosine \
-    --lr-warmup-iters 2000 \
+    --lr-warmup-iters ${LR_WARMUP_ITERS} \
     --min-lr ${MIN_LR} \
     --use-fused-sdpa-with-recompute ${USE_FUSED_SDPA_WITH_RECOMPUTE} \
     --use-fused-sdpa ${USE_FUSED_SDPA} \
@@ -360,7 +405,7 @@ if [[ "${CHECKPOINT_SAVE}" -eq 1 ]]; then
     fi
 fi
 
-if [[ "${TOKENIZER_TYPE}" = "GPTSentencePieceTokenizer" || "${TOKENIZER_TYPE}" = "Llama2Tokenizer" ]]; then
+if [[ "${TOKENIZER_TYPE}" = "GPTSentencePieceTokenizer" || "${TOKENIZER_TYPE}" = "Llama2Tokenizer" || "${TOKENIZER_TYPE}" = "Llama3Tokenizer" ]]; then
     CMD="${CMD} --tokenizer-type ${TOKENIZER_TYPE}"
     CMD="${CMD} --tokenizer-model ${TOKENIZER_MODEL}"
 elif [[ "${TOKENIZER_TYPE}" = "GPT2BPETokenizer" ]]; then
