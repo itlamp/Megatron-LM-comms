@@ -18,9 +18,11 @@ from megatron.core.packed_seq_params import PackedSeqParams
 from megatron.core.transformer.rmsnorm import RMSNorm
 
 try:
-    from megatron.core.transformer.custom_layers.habana_transformer_engine import HabanaTEDelayedScaling
+    from megatron.core.transformer.custom_layers.intel_transformer_engine import (
+        IntelTEDelayedScaling,
+    )
 except:
-    print("Could not import Habana Transformer Engine")
+    print("Could not import Intel Transformer Engine")
 
 from megatron.core.transformer.enums import AttnMaskType
 from megatron.core.transformer.module import MegatronModule
@@ -28,8 +30,11 @@ from megatron.core.transformer.spec_utils import ModuleSpec, build_module
 from megatron.core.transformer.transformer_config import TransformerConfig
 from megatron.core.transformer.transformer_layer import BaseTransformerLayer, TransformerLayer
 from megatron.core.transformer.utils import sharded_state_dict_default
-from megatron.core.utils import make_sharded_tensor_for_checkpoint, make_viewless_tensor
-from megatron.core.utils import is_real_cuda_device_available
+from megatron.core.utils import (
+    is_real_cuda_device_available,
+    make_sharded_tensor_for_checkpoint,
+    make_viewless_tensor,
+)
 
 try:
     from megatron.core.transformer.custom_layers.transformer_engine import (
@@ -112,7 +117,9 @@ def _get_block_submodules(
         elif issubclass(spec.module, BaseTransformerLayer):
             num_layers = get_num_layers_to_build(config)
             if config.normalization not in ('LayerNorm', 'RMSNorm'):
-                raise Exception(f'Only LayerNorm and RMSNorm are currently supported, configured {config.normalization}')
+                raise Exception(
+                    f'Only LayerNorm and RMSNorm are currently supported, configured {config.normalization}'
+                )
             layer_norm = LayerNormImpl if config.normalization == "LayerNorm" else RMSNorm
             return TransformerBlockSubmodules(
                 layer_specs=[spec] * num_layers,
@@ -404,30 +411,35 @@ class TransformerBlock(MegatronModule):
                     enabled=True, fp8_recipe=fp8_recipe, fp8_group=fp8_group
                 )
             else:
-                import habana_transformer_engine
+                try:
+                    import intel_transformer_engine as te
+                except:
+                    import habana_transformer_engine as te
 
                 if self.config.fp8 == "e5m2":
-                    fp8_format = habana_transformer_engine.recipe.Format.E5M2
+                    fp8_format = te.recipe.Format.E5M2
                 elif self.config.fp8 == "hybrid":
-                    fp8_format = habana_transformer_engine.recipe.Format.HYBRID
+                    fp8_format = te.recipe.Format.HYBRID
                 else:
                     raise ValueError("E5M2 and HYBRID are the only supported FP8 formats.")
 
-                fp8_recipe = HabanaTEDelayedScaling(
+                fp8_recipe = IntelTEDelayedScaling(
                     config=self.config,
                     fp8_format=fp8_format,
-                    override_linear_precision=habana_transformer_engine.recipe._OverrideLinearPrecision(False, False, not self.config.fp8_wgrad),
+                    override_linear_precision=te.recipe._OverrideLinearPrecision(
+                        False, False, not self.config.fp8_wgrad
+                    ),
                 )
                 fp8_group = None
                 if parallel_state.model_parallel_is_initialized():
                     fp8_group = parallel_state.get_amax_reduction_group(with_context_parallel=False)
-                fp8_context = habana_transformer_engine.fp8_autocast(
+                fp8_context = te.fp8_autocast(
                     enabled=True, fp8_recipe=fp8_recipe, fp8_group=fp8_group
                 )
         else:
             fp8_context = nullcontext()
 
-        with rng_context and fp8_context:
+        with rng_context, fp8_context:
             # Forward pass.
             if self.config.recompute_granularity == 'full' and self.training:
                 hidden_states = self._checkpointed_forward(

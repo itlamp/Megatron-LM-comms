@@ -1,10 +1,7 @@
 # Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
 # Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 
-from megatron.core.fusions.fused_bias_dropout import (
-    get_bias_dropout_add,
-    get_bias_dropout_norm_add
-)
+from megatron.core.fusions.fused_bias_dropout import get_bias_dropout_add, get_bias_dropout_norm_add
 from megatron.core.fusions.fused_dot_product_attention import FusedDotProductAttention
 from megatron.core.tensor_parallel.layers import ColumnParallelLinear, RowParallelLinear
 from megatron.core.transformer.attention import SelfAttention, SelfAttentionSubmodules
@@ -20,9 +17,10 @@ from megatron.core.transformer.transformer_layer import TransformerLayer, Transf
 from megatron.core.utils import is_real_cuda_device_available
 
 try:
-    from megatron.core.transformer.custom_layers.habana_transformer_engine import (
-        HabanaTERowParallelLinear,
-        HabanaTEColumnParallelLinear,
+    from megatron.core.transformer.custom_layers.intel_transformer_engine import (
+        IntelTEColumnParallelLinear,
+        IntelTEDotProductAttention,
+        IntelTERowParallelLinear,
     )
 except:
     pass
@@ -59,22 +57,36 @@ except ImportError:
 
 # Use this spec to use lower level Transformer Engine modules (required for fp8 training)
 def get_gpt_layer_with_transformer_engine_spec(
-    num_experts: int = None, moe_grouped_gemm: bool = False, qk_layernorm: bool = False,
-    normalization_type: str = 'LayerNorm', enable_fsdpa: bool = False
+    num_experts: int = None,
+    moe_grouped_gemm: bool = False,
+    qk_layernorm: bool = False,
+    normalization_type: str = 'LayerNorm',
+    enable_fsdpa: bool = False,
 ) -> ModuleSpec:
     mlp = _get_mlp_module_spec(
         use_te=True, num_experts=num_experts, moe_grouped_gemm=moe_grouped_gemm
     )
 
     if normalization_type not in ('LayerNorm', 'RMSNorm'):
-        raise Exception(f'Only LayerNorm and RMSNorm are currently supported, configured {normalization_type}')
+        raise Exception(
+            f'Only LayerNorm and RMSNorm are currently supported, configured {normalization_type}'
+        )
 
-    use_habana_te = not is_real_cuda_device_available()
-    if use_habana_te:
+    use_intel_te = not is_real_cuda_device_available()
+    if use_intel_te:
+        try:
+            from intel_transformer_engine.utils import is_gaudi3
+        except:
+            from habana_transformer_engine.utils import is_gaudi3
         normalization_class = LNImpl if normalization_type == 'LayerNorm' else RMSNorm
-        core_attention_class = FusedDotProductAttention if enable_fsdpa else DotProductAttention
-        linear_qkv = HabanaTEColumnParallelLinear
-        linear_proj = HabanaTERowParallelLinear
+        if is_gaudi3() and enable_fsdpa:
+            core_attention_class = IntelTEDotProductAttention
+        elif enable_fsdpa:
+            core_attention_class = FusedDotProductAttention
+        else:
+            core_attention_class = DotProductAttention
+        linear_qkv = IntelTEColumnParallelLinear
+        linear_proj = IntelTERowParallelLinear
     else:
         normalization_class = TENorm
         core_attention_class = TEDotProductAttention
@@ -83,7 +95,7 @@ def get_gpt_layer_with_transformer_engine_spec(
     return ModuleSpec(
         module=TransformerLayer,
         submodules=TransformerLayerSubmodules(
-            input_layernorm=normalization_class if use_habana_te else IdentityOp,
+            input_layernorm=normalization_class if use_intel_te else IdentityOp,
             self_attention=ModuleSpec(
                 module=SelfAttention,
                 params={"attn_mask_type": AttnMaskType.causal},
@@ -98,7 +110,9 @@ def get_gpt_layer_with_transformer_engine_spec(
                 ),
             ),
             self_attn_bda=get_bias_dropout_add,
-            pre_mlp_layernorm=normalization_class if use_habana_te else TENorm if num_experts else IdentityOp,
+            pre_mlp_layernorm=(
+                normalization_class if use_intel_te else TENorm if num_experts else IdentityOp
+            ),
             mlp=mlp,
             mlp_bda=get_bias_dropout_add,
         ),
@@ -107,14 +121,20 @@ def get_gpt_layer_with_transformer_engine_spec(
 
 # Use this spec for an implementation using only modules in megatron core
 def get_gpt_layer_local_spec(
-    num_experts: int = None, moe_grouped_gemm: bool = False, qk_layernorm: bool = False,
-    normalization_type: str = 'LayerNorm', enable_fsdpa: bool = False, use_pre_norm = True
+    num_experts: int = None,
+    moe_grouped_gemm: bool = False,
+    qk_layernorm: bool = False,
+    normalization_type: str = 'LayerNorm',
+    enable_fsdpa: bool = False,
+    use_pre_norm=True,
 ) -> ModuleSpec:
     mlp = _get_mlp_module_spec(
         use_te=False, num_experts=num_experts, moe_grouped_gemm=moe_grouped_gemm
     )
     if normalization_type not in ('LayerNorm', 'RMSNorm'):
-        raise Exception(f'Only LayerNorm and RMSNorm are currently supported, configured {normalization_type}')
+        raise Exception(
+            f'Only LayerNorm and RMSNorm are currently supported, configured {normalization_type}'
+        )
     normalization_class = None
     if normalization_type == "LayerNorm":
         normalization_class = LNImpl
@@ -164,8 +184,8 @@ def _get_mlp_module_spec(
                 linear_fc1 = TELayerNormColumnParallelLinear
                 linear_fc2 = TERowParallelLinear
             else:
-                linear_fc1 = HabanaTEColumnParallelLinear
-                linear_fc2 = HabanaTERowParallelLinear
+                linear_fc1 = IntelTEColumnParallelLinear
+                linear_fc2 = IntelTERowParallelLinear
         else:
             linear_fc1 = ColumnParallelLinear
             linear_fc2 = RowParallelLinear

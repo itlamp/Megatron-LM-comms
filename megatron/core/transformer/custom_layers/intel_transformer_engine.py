@@ -9,16 +9,25 @@
 
 from typing import Callable
 
-from megatron.core import ModelParallelConfig
+from torch import Tensor
+
+from megatron.core import ModelParallelConfig, parallel_state
+from megatron.core.packed_seq_params import PackedSeqParams
 from megatron.core.parallel_state import get_tensor_model_parallel_group
 from megatron.core.tensor_parallel import get_cuda_rng_tracker
+from megatron.core.transformer.enums import AttnMaskType
 from megatron.core.transformer.transformer_config import TransformerConfig
 from megatron.core.transformer.utils import make_sharded_tensors_for_checkpoint
+from megatron.core.utils import divide
 
 try:
-    import habana_transformer_engine as te
+    try:
+        import intel_transformer_engine as te
+    except:
+        import habana_transformer_engine as te
 except:
-    print("Could not import habana_transformer_engine")
+    print("Could not import TE packages")
+
 
 def condition_init_method(config, init_method):
     return init_method if config.perform_initialization else (lambda w: None)
@@ -33,9 +42,9 @@ def _get_extra_te_kwargs(config: TransformerConfig):
     return extra_transformer_engine_kwargs
 
 
-class HabanaTELinear(te.Linear):
+class IntelTELinear(te.Linear):
     """
-    Wrapper for the Habana Transformer-Engine's `Linear` layer.
+    Wrapper for the Intel Transformer-Engine's `Linear` layer.
 
     Note that if Megatron's parallel_state has not been initialized
     yet, the tp_group passed to TE will be None and must be set later
@@ -77,9 +86,9 @@ class HabanaTELinear(te.Linear):
             sequence_parallel=self.config.sequence_parallel,
             tp_group=get_tensor_model_parallel_group(check_initialized=False),
             tp_size=self.config.tensor_model_parallel_size,
-            get_rng_state_tracker=get_cuda_rng_tracker
-            if get_cuda_rng_tracker().is_initialized()
-            else None,
+            get_rng_state_tracker=(
+                get_cuda_rng_tracker if get_cuda_rng_tracker().is_initialized() else None
+            ),
             init_method=condition_init_method(config, init_method),
             bias=bias,
             return_bias=self.te_return_bias,
@@ -100,9 +109,9 @@ class HabanaTELinear(te.Linear):
         return out, None
 
 
-class HabanaTERowParallelLinear(HabanaTELinear):
+class IntelTERowParallelLinear(IntelTELinear):
     """
-    Wrapper for the Transformer-Engine's `Linear` layer but specialized similar
+    Wrapper for the Intel Transformer-Engine's `Linear` layer but specialized similar
     to megatron's `RowParallelLinear` layer.
     """
 
@@ -139,16 +148,16 @@ class HabanaTERowParallelLinear(HabanaTELinear):
         )
 
     def sharded_state_dict(self, prefix='', sharded_offsets=(), metadata=None):
-        """ Sharding along axis 1, bias not sharded """
+        """Sharding along axis 1, bias not sharded"""
         state_dict = self.state_dict(prefix='', keep_vars=True)
         return make_sharded_tensors_for_checkpoint(
             state_dict, prefix, {'weight': 1}, sharded_offsets
         )
 
 
-class HabanaTEColumnParallelLinear(HabanaTELinear):
+class IntelTEColumnParallelLinear(IntelTELinear):
     """
-    Wrapper for the Transformer-Engine's `Linear` layer but specialized similar
+    Wrapper for the Intel Transformer-Engine's `Linear` layer but specialized similar
     to megatron's `ColumnParallelLinear` layer.
     """
 
@@ -180,19 +189,83 @@ class HabanaTEColumnParallelLinear(HabanaTELinear):
             init_method=condition_init_method(config, init_method),
             bias=bias,
             skip_bias_add=skip_bias_add,
-            skip_weight_param_allocation=skip_weight_param_allocation
+            skip_weight_param_allocation=skip_weight_param_allocation,
         )
 
     def sharded_state_dict(self, prefix='', sharded_offsets=(), metadata=None):
-        """ Sharding along axis 0, bias sharded """
+        """Sharding along axis 0, bias sharded"""
         state_dict = self.state_dict(prefix='', keep_vars=True)
         return make_sharded_tensors_for_checkpoint(
             state_dict, prefix, {'weight': 0, 'bias': 0}, sharded_offsets
         )
 
-class HabanaTEDelayedScaling(te.recipe.DelayedScaling):
+
+class IntelTEDotProductAttention(te.FusedAttention):
     """
-    Wrapper for the Habana Transformer-Engine's `DelayedScaling` layer.
+    Wrapper for the Intel Transformer-Engine's `FusedAttention` layer.
+
+    Note that if Megatron's parallel_state has not been initialized yet, the
+    tp_group and cp_group passed to TE will be None and must be set later
+    via set_tensor_parallel_group() and set_context_parallel_group().
+    """
+
+    def __init__(
+        self,
+        config: TransformerConfig,
+        layer_number: int,
+        attn_mask_type: AttnMaskType,
+        attention_type: str,
+        attention_dropout: float = None,
+    ):
+        self.config = config
+
+        assert self.config.context_parallel_size == 1, "Context parallelism not supported yet!"
+
+        assert config.window_size is None, "Window attention not supported yet!"
+
+        projection_size = config.kv_channels * config.num_attention_heads
+
+        # Per attention head and per partition values.
+        world_size = parallel_state.get_tensor_model_parallel_world_size()
+        self.hidden_size_per_partition = divide(projection_size, world_size)
+
+        super().__init__(
+            scale=None,
+            attention_dropout=attention_dropout if attention_dropout is not None else 0.0,
+            enable_recompute=self.config.use_fused_sdpa_with_recompute,
+        )
+
+    def forward(
+        self,
+        query: Tensor,
+        key: Tensor,
+        value: Tensor,
+        attention_mask: Tensor,
+        attn_mask_type: AttnMaskType,
+        packed_seq_params: PackedSeqParams = None,
+    ):
+        assert packed_seq_params is None, "packed_seq_params are not supported."
+
+        # [sq, b, np, hn] -> [b, np, sq, hn]
+        q, k, v = [x.transpose(0, 1).transpose(1, 2) for x in [query, key, value]]
+        causal = True
+        attn_mask = None
+
+        context_layer = super().forward(q, k, v, attn_mask, causal, "None")
+
+        # [b, np, sq, hn] --> [sq, b, np, hn]
+        context_layer = context_layer.permute(2, 0, 1, 3).contiguous()
+
+        # [sq, b, np, hn] --> [sq, b, hp]
+        new_context_layer_shape = context_layer.size()[:-2] + (self.hidden_size_per_partition,)
+        context_layer = context_layer.view(*new_context_layer_shape)
+
+        return context_layer
+
+
+class IntelTEDelayedScaling(te.recipe.DelayedScaling):
+    """
+    Wrapper for the Intel Transformer-Engine's `DelayedScaling` layer.
     """
 
     def __init__(
