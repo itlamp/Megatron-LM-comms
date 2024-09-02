@@ -1,0 +1,12 @@
+#!/usr/bin/bash
+
+run_habana_megatron_lm_linters(){
+    sudo python3 -m pip install -r ${MEGATRON_LM_ROOT}/.ci/requirements/requirements.txt
+    tox -e ALL -c ${MEGATRON_LM_ROOT}/.ci/scripts/tox_script/tox.ini
+    __linters_status=$?
+    if [ $__linters_status -ne 0 ]; then
+        echo "FAILURE: Please check listed directories and fix all issues."
+        echo "More about tests' rules can be found in: https://confluence.habana-labs.com/display/Frameworks/Megatron-LM+CI"
+        return $__linters_status
+    fi
+}

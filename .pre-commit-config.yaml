@@ -1,0 +1,26 @@
+repos:
+  - repo: https://github.com/pycqa/flake8
+    rev: 7.1.0
+    hooks:
+      - id: flake8
+        name: flake8
+        files: ".*\\.py$"
+        additional_dependencies: [flake8-bugbear==24.4.26]
+        args: ["--select=E999"]
+        exclude: ^(internal/|.ci/)
+  - repo: local
+    hooks:
+      - id: run_mlm_linter_tests
+        name: run_mlm_linter_tests
+        files: ".*\\.*$"
+        language: system
+        entry: python3 -m internal.mlm_tests.test_megatron_lm
+        exclude: ^(internal/|.ci/)
+  - repo: local
+    hooks:
+      - id: run_autoformat
+        name: run_autoformat
+        files: ".*\\.py$"
+        language: script
+        entry: tools/autoformat.sh
+        exclude: ^(internal/|.ci/)

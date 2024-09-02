@@ -1,0 +1,20 @@
+common:
+  testRepos:
+    - repository: automation
+    - repository: Megatron-LM-fork
+    - repository: habanalabs
+  config:
+    testCommand: run_habana_megatron_lm_linters
+    saveToFileBeatMount: true
+  dependencies:
+  envVars:
+    WORKSPACE: "${PWD}"
+  preTestStages:
+  postTestStages:
+    Check dmesg:
+      command: collect_runtime_logs
+testsMap:
+  Test_Megatron_LM_fork_cpu_test_linters:
+    stages:
+      Run tests:
+        filter:
