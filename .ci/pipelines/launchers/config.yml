@@ -4,6 +4,6 @@ launchers:
   gerritTriggerMap:
   - repository: Megatron-LM-fork
 - testToLaunch: Megatron_LM_fork/Tests/Test_Megatron_LM_fork_cpu_test_linters
-  silentMode: true
+  silentMode: false
   gerritTriggerMap:
   - repository: Megatron-LM-fork
