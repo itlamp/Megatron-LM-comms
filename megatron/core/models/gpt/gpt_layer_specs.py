@@ -57,9 +57,8 @@ except ImportError:
 # Use this spec to use lower level Transformer Engine modules (required for fp8 training)
 def get_gpt_layer_with_transformer_engine_spec(
     num_experts: int = None, moe_grouped_gemm: bool = False, qk_layernorm: bool = False,
-    normalization_type: str = 'LayerNorm', enable_fsdpa: bool = False, num_layers_per_pipeline: int = None
+    normalization_type: str = 'LayerNorm', enable_fsdpa: bool = False
 ) -> ModuleSpec:
-    assert num_layers_per_pipeline > 0 , "num_layers_per_pipeline should be > 0"
     mlp = _get_mlp_module_spec(
         use_te=True, num_experts=num_experts, moe_grouped_gemm=moe_grouped_gemm
     )
@@ -78,7 +77,7 @@ def get_gpt_layer_with_transformer_engine_spec(
         core_attention_class = TEDotProductAttention
         linear_qkv = TELayerNormColumnParallelLinear
         linear_proj = TERowParallelLinear
-    layer_spec = ModuleSpec(
+    return ModuleSpec(
         module=TransformerLayer,
         submodules=TransformerLayerSubmodules(
             input_layernorm=normalization_class if use_habana_te else IdentityOp,
@@ -101,17 +100,13 @@ def get_gpt_layer_with_transformer_engine_spec(
             mlp_bda=get_bias_dropout_add,
         ),
     )
-    block_spec = TransformerBlockSubmodules([layer_spec] * num_layers_per_pipeline,
-                                            layer_norm=normalization_class)
-    return block_spec
 
 
 # Use this spec for an implementation using only modules in megatron core
 def get_gpt_layer_local_spec(
     num_experts: int = None, moe_grouped_gemm: bool = False, qk_layernorm: bool = False,
-    normalization_type: str = 'LayerNorm', enable_fsdpa: bool = False, num_layers_per_pipeline: int = None
+    normalization_type: str = 'LayerNorm', enable_fsdpa: bool = False
 ) -> ModuleSpec:
-    assert num_layers_per_pipeline > 0 , "num_layers_per_pipeline should be > 0"
     mlp = _get_mlp_module_spec(
         use_te=False, num_experts=num_experts, moe_grouped_gemm=moe_grouped_gemm
     )
@@ -128,7 +123,7 @@ def get_gpt_layer_local_spec(
         core_attention_class = DotProductAttention
     else:
         core_attention_class = FusedDotProductAttention
-    layer_spec = ModuleSpec(
+    return ModuleSpec(
         module=TransformerLayer,
         submodules=TransformerLayerSubmodules(
             input_layernorm=normalization_class,
@@ -153,9 +148,6 @@ def get_gpt_layer_local_spec(
             },
         ),
     )
-    block_spec = TransformerBlockSubmodules([layer_spec] * num_layers_per_pipeline,
-                                            layer_norm=normalization_class)
-    return block_spec
 
 
 # Helper function to get module spec for MLP/MoE

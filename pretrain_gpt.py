@@ -81,18 +81,21 @@ def model_provider(pre_process=True, post_process=True) -> Union[GPTModel, megat
         if args.spec is not None:
             transformer_layer_spec = import_module(args.spec)
         else:
-            num_layers_per_pipeline = args.num_layers // args.pipeline_model_parallel_size
             enable_fused_sdpa = args.use_fused_sdpa or args.use_fused_sdpa_with_recompute
             if use_te:
-                transformer_layer_spec_fn = get_gpt_layer_with_transformer_engine_spec
+                transformer_layer_spec = get_gpt_layer_with_transformer_engine_spec(
+                                                            args.num_experts,
+                                                            args.moe_grouped_gemm,
+                                                            args.qk_layernorm,
+                                                            args.normalization,
+                                                            enable_fused_sdpa)
             else:
-                transformer_layer_spec_fn = get_gpt_layer_local_spec
-            transformer_layer_spec = transformer_layer_spec_fn(args.num_experts,
-                                                               args.moe_grouped_gemm,
-                                                               args.qk_layernorm,
-                                                               args.normalization,
-                                                               enable_fused_sdpa,
-                                                               num_layers_per_pipeline)
+                transformer_layer_spec = get_gpt_layer_local_spec(
+                                                            args.num_experts,
+                                                            args.moe_grouped_gemm,
+                                                            args.qk_layernorm,
+                                                            args.normalization,
+                                                            enable_fused_sdpa)
 
         model = GPTModel(
             config=config,
