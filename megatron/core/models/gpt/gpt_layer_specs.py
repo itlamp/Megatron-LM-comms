@@ -112,14 +112,13 @@ def get_gpt_layer_local_spec(
     )
     if normalization_type not in ('LayerNorm', 'RMSNorm'):
         raise Exception(f'Only LayerNorm and RMSNorm are currently supported, configured {normalization_type}')
-    cuda_available = is_real_cuda_device_available()
     normalization_class = None
     if normalization_type == "LayerNorm":
         normalization_class = LNImpl
     elif normalization_type == "RMSNorm":
         normalization_class = RMSNorm
     core_attention_class = None
-    if cuda_available or not enable_fsdpa:
+    if is_real_cuda_device_available() or not enable_fsdpa:
         core_attention_class = DotProductAttention
     else:
         core_attention_class = FusedDotProductAttention
@@ -156,7 +155,6 @@ def _get_mlp_module_spec(
 ) -> ModuleSpec:
     if num_experts is None:
         # Dense MLP w/ or w/o TE modules.
-        use_habana_te = not is_real_cuda_device_available()
         if use_te:
             if is_real_cuda_device_available():
                 linear_fc1 = TELayerNormColumnParallelLinear
