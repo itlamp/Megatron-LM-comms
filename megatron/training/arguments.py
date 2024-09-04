@@ -606,6 +606,7 @@ def validate_args(args, defaults={}):
     else:
         args.gradient_accumulation_fusion = False
         args.masked_softmax_fusion = False
+        args.no_persist_layer_norm = True
 
     # Print arguments.
     _print_args("arguments", args)
