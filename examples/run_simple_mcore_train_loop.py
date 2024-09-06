@@ -1,9 +1,16 @@
+# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
+
 import os
 import torch
 from torch.optim import Adam
 from torch.utils.data import DataLoader
 from functools import partial
 from pathlib import Path
+
+try:
+    import habana_frameworks.torch.gpu_migration
+except:
+    pass
 
 from megatron.core import parallel_state
 from megatron.core import dist_checkpointing
