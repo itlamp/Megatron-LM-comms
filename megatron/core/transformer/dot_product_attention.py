@@ -255,11 +255,6 @@ class DotProductAttention(MegatronModule):
         return scores
 
 
-def _get_attention_z_loss_tracker():
-    """Return the auxiliary losses."""
-    return parallel_state._ATTENTION_Z_LOSS_LOGGING_TRACKER
-
-
 def save_to_attention_z_loss_tracker(name: str, loss: torch.Tensor, layer_number: int, num_layers: int):
     """Save the attention z-loss tracker for logging.
     Args:
@@ -268,7 +263,7 @@ def save_to_attention_z_loss_tracker(name: str, loss: torch.Tensor, layer_number
         layer_number (int): Layer index of the loss.
         num_layers (int): The number of total layers.
     """
-    tracker = _get_attention_z_loss_tracker()
+    tracker = parallel_state.get_attention_z_loss_tracker()
     layer_offset = get_transformer_layer_offset(num_layers)
     global_layer_number = layer_offset + layer_number
     aux_losses_tracker_save(tracker, name, loss, global_layer_number, num_layers,
@@ -278,6 +273,6 @@ def save_to_attention_z_loss_tracker(name: str, loss: torch.Tensor, layer_number
 def track_attention_z_loss_metrics(
     loss_scale, iteration, writer, wandb_writer=None, total_loss_dict=None, per_layer_logging=False
 ):
-    tracker = _get_attention_z_loss_tracker()
+    tracker = parallel_state.get_attention_z_loss_tracker()
     aux_losses_tracker_track_metrics(tracker, loss_scale, iteration, writer, wandb_writer, total_loss_dict,
                                      per_layer_logging, per_layer_prefix='attention_z_loss/')

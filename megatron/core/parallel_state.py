@@ -1297,6 +1297,12 @@ def get_moe_layer_wise_logging_tracker():
     return _MOE_LAYER_WISE_LOGGING_TRACKER
 
 
+def get_attention_z_loss_tracker():
+    """Return the Attention z-loss logging tracker."""
+    global _ATTENTION_Z_LOSS_LOGGING_TRACKER
+    return _ATTENTION_Z_LOSS_LOGGING_TRACKER
+
+
 def destroy_model_parallel():
     """Set the groups to none."""
     global _MODEL_PARALLEL_GROUP
