@@ -323,11 +323,6 @@ def topk_softmax_with_capacity(
         return final_probs, final_indices, tokens_per_expert_before_capacity
 
 
-def get_moe_aux_losses_tracker():
-    """Return the auxiliary losses."""
-    return parallel_state._MOE_AUX_LOSSES_LOGGING_TRACKER
-
-
 def save_to_aux_losses_tracker(
     name: str,
     loss: torch.Tensor,
@@ -345,14 +340,14 @@ def save_to_aux_losses_tracker(
         reduce_group (torch.distributed.ProcessGroup): The group for reducing the loss.
         mean_group (torch.distributed.ProcessGroup): The group for averaging the loss.
     """
-    tracker = get_moe_aux_losses_tracker()
+    tracker = parallel_state.get_moe_layer_wise_logging_tracker()
     aux_losses_tracker_save(tracker, name, loss, layer_number, num_layers, reduce_group, avg_group)
 
 
 def track_moe_metrics(
     loss_scale, iteration, writer, wandb_writer=None, total_loss_dict=None, per_layer_logging=False
 ):
-    tracker = get_moe_aux_losses_tracker()
+    tracker = parallel_state.get_moe_layer_wise_logging_tracker()
     aux_losses_tracker_track_metrics(tracker, loss_scale, iteration, writer, wandb_writer, total_loss_dict,
                                      per_layer_logging, per_layer_prefix='moe/')
 
