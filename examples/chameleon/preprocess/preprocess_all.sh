@@ -9,6 +9,8 @@ if [[ -z "$mlm_root" ]]; then
 fi
 export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
 
+# below is an example usage of path, need to use proper path
+
 # Red Pajamas
 export TOKENIZER_MODEL=/datasets/chameleon/tokenizer/text_tokenizer.json
 export RP_PATH=/workdisk/data/red_pajama_1T_jsonl
