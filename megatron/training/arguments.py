@@ -492,7 +492,8 @@ def validate_args(args, defaults={}):
     if args.sequence_parallel:
         args.async_tensor_model_parallel_allreduce = False
 
-    if os.environ.get('CUDA_DEVICE_MAX_CONNECTIONS') != "1":
+    cuda_available = is_real_cuda_device_available()
+    if cuda_available and os.environ.get('CUDA_DEVICE_MAX_CONNECTIONS') != "1":
         if args.sequence_parallel:
             raise RuntimeError(
                 "Using sequence parallelism requires setting the environment variable "
@@ -571,7 +572,6 @@ def validate_args(args, defaults={}):
         assert args.context_parallel_size * args.expert_model_parallel_size <= 1, \
             "context_parallel and expert_model_parallel can't be used with tp-pp-dp mapping."
 
-    cuda_available = is_real_cuda_device_available()
     # Deterministic mode
     if args.deterministic_mode and cuda_available:
         assert not args.use_flash_attn, 'Flash attention can not be used in deterministic mode.'
@@ -607,6 +607,7 @@ def validate_args(args, defaults={}):
         args.use_fast_softmax = False
         args.use_fused_rmsnorm = False
     else:
+        os.environ["CUDA_DEVICE_MAX_CONNECTIONS"] = "1"
         args.gradient_accumulation_fusion = False
         args.masked_softmax_fusion = False
         args.no_persist_layer_norm = True

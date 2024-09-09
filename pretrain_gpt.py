@@ -4,7 +4,7 @@
 
 
 try:
-    import habana_frameworks.torch.gpu_migration
+    import habana_frameworks.torch
 except:
     pass
 

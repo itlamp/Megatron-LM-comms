@@ -4,8 +4,8 @@
 """Megatron tokenizers."""
 
 from abc import ABC, abstractmethod
-from collections import OrderedDict
 import base64
+from collections import OrderedDict
 import json
 from pathlib import Path
 from typing import Dict, List, Optional
