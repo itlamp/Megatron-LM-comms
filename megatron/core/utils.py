@@ -1253,3 +1253,7 @@ def found_kill_switch(args):
         return True
     else:
         return False
+
+
+def is_lazy_mode():
+    return int(os.getenv("PT_HPU_LAZY_MODE", "1")) == 1

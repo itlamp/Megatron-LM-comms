@@ -74,7 +74,7 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
 # Supported Models
 | Models                                                                     | Mode        |
 | -------------------------------------------------------------------------- | ----------- |
-| [LLaMA](examples/llama/README.md)                                          | Pretraining |
+| [LLaMA 2](examples/llama/README.md)                                        | Pretraining |
 
 
 # Supported Configuration

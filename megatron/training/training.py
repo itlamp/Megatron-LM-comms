@@ -25,7 +25,8 @@ from megatron.core.utils import (
     get_model_config,
     StragglerDetector,
     is_real_cuda_device_available,
-    found_kill_switch
+    found_kill_switch,
+    is_lazy_mode
 )
 from megatron.training.checkpointing import load_checkpoint
 from megatron.training.checkpointing import save_checkpoint
@@ -212,7 +213,7 @@ def pretrain(train_valid_test_dataset_provider,
         print_datetime(f"Detected kill switch at {args.kill_switch_file}. Exiting")
         sys.exit()
 
-    if is_real_cuda_device_available() or int(os.getenv("PT_HPU_LAZY_MODE", "1")) != 1:
+    if is_real_cuda_device_available() or not is_lazy_mode():
         # Set pytorch JIT layer fusion options and warmup JIT functions.
         set_jit_fusion_options()
 
@@ -449,13 +450,15 @@ def get_model(model_provider_func, model_type=ModelType.encoder_or_decoder, wrap
 
     # GPU allocation.
     for model_module in model:
-        # store param attributes as they are lost after moving to device in lazy
-        param_attr = {}
-        for name, param in model_module.named_parameters():
-            param_attr[name] = param.__dict__
+        if is_lazy_mode():
+            # store param attributes as they are lost after moving to device in lazy
+            param_attr = {}
+            for name, param in model_module.named_parameters():
+                param_attr[name] = param.__dict__
         model_module.cuda(torch.cuda.current_device())
-        for name, param in model_module.named_parameters():
-            param.__dict__ = param_attr[name]
+        if is_lazy_mode():
+            for name, param in model_module.named_parameters():
+                param.__dict__ = param_attr[name]
 
     # Fp16 conversion.
     if args.fp16 or args.bf16:

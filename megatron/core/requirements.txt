@@ -1,13 +1,5 @@
+numpy==1.23.5
 torch
-einops
-datasets
-git+https://github.com/meta-llama/llama3
-mistral-common
-nltk
 pybind11
-regex
-sentencepiece
 tensorstore==0.1.45
-tiktoken
-transformers
 zarr
