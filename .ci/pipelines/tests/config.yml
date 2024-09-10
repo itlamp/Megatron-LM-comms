@@ -53,3 +53,14 @@ testJobConfig:
       IS_K8S_VM_NODE: 'true'
     devices:
       cpu:
+
+  tests_gpu_ci:
+    jobTimeout: 480
+    customJenkinsFile: .ci/pipelines/tests/gpu.jenkinsfile
+    envVars:
+      TEST_SUITE: ci
+      GPU_COUNT: 8
+      TAG_ID: 24.03
+      GPU_MODEL: "[NVIDIA-TITAN-Xp]"
+    devices:
+      gpu:
