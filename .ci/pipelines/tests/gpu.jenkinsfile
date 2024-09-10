@@ -1,0 +1,192 @@
+final String SCM_CREDENTIALS_ID = "swjenkins_ssh_key"
+final String SCM_USERNAME = "swjenkins"
+Map getProject(String path, String projectName) {
+    Map projectDetails = [:]
+    String data = readFile(path)
+    def xml = new XmlSlurper().parseText(data)
+    for (int i = 0; i < xml.project.size(); ++i) {
+        String name = xml.project[i]['@name']
+        if (projectName == name) {
+            projectDetails['name'] = name
+            projectDetails['revision'] = xml.project[i]['@revision']
+            projectDetails['upstream'] = xml.project[i]['@upstream']
+            break
+        }
+    }
+    return projectDetails
+}
+pipeline {
+    agent {
+        kubernetes {
+            cloud 'gpu-kfs'
+            defaultContainer 'main'
+            yaml """
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                generateName: megatron-lm-fork
+              spec:
+                affinity:
+                  nodeAffinity:
+                    requiredDuringSchedulingIgnoredDuringExecution:
+                      nodeSelectorTerms:
+                      - matchExpressions:
+                        - key: nvidia.com/gpu.product
+                          operator: In
+                          values: ${GPU_MODEL}
+                hostIPC: true
+                restartPolicy: Never
+                tolerations:
+                volumes:
+                - name: software
+                  persistentVolumeClaim:
+                    claimName: "pvc-kfs-netapp-software"
+                - name: datasets
+                  persistentVolumeClaim:
+                    claimName: "pvc-kfs-netapp-datasets"
+                - name: gitlfs
+                  persistentVolumeClaim:
+                    claimName: "pvc-kfs-netapp-gitlfs"
+                - name: workspaces
+                  persistentVolumeClaim:
+                    claimName: "pvc-kfs-netapp-workspaces"
+                containers:
+                - name: main
+                  image: nvcr.io/nvidia/pytorch:${TAG_ID}-py3
+                  resources:
+                    limits:
+                      nvidia.com/gpu: ${GPU_COUNT}
+                  workingDir: /root
+                  tty: true
+                  stdin: true
+                  volumeMounts:
+                  - name: software
+                    mountPath: "/software"
+            """
+        }
+    }
+    options {
+        timestamps()
+        ansiColor('xterm')
+        skipDefaultCheckout()
+        timeout(time: params.jobTimeout, unit: 'MINUTES')
+    }
+    stages{
+        stage('Checkout repository') {
+            steps {
+                script {
+                    String branch = env.GERRIT_BRANCH ?: env.GIT_SOURCE_BRANCH
+                    withCredentials([sshUserPrivateKey(credentialsId: SCM_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', passphraseVariable: 'SSH_PASS', usernameVariable: 'SSH_USERNAME')]) {
+                        sh '''
+                            mkdir ~/.ssh
+                            chmod 700 ~/.ssh
+                            cat $SSH_KEY > ~/.ssh/id_rsa
+                            chmod 600 ~/.ssh/id_rsa
+                            echo "HostKeyAlgorithms ssh-rsa" > /etc/ssh/ssh_config.d/rsa-compatible.conf
+                        '''
+                    }
+                    if (TEST_SUITE == 'promote' && !JOB_BASE_NAME.startsWith('staging')) {
+                        def stableBranch = env.GERRIT_BRANCH ? env.GERRIT_BRANCH - '_next' : env.GIT_TARGET_BRANCH - '_next'
+                        def src = library("pipeline-library@$stableBranch")
+                        // Enabling git environment variables
+                        gitVars()
+                        def habanalabsConstants = src.ai.habanalabs.jenkins.Constants.new()
+                        Boolean isPresubmitRun = (env.TRIGGER_BUILD.startsWith('Build_') || env.TRIGGER_BUILD.startsWith('staging_Build_')) ? true : false
+                        String tarballName = generateTarballName(
+                            'jobName': TRIGGER_BUILD,
+                            'buildNumber': TRIGGER_BUILD_NUMBER,
+                            'gitSHA': isPresubmitRun ? env.GIT_REVISION : ""
+                        )
+                        String fileName = 'manifest_frozen_code.xml'
+                        String filePath = 'manifest.xml'
+                        String artRepoPath = "bin-generic-precommit-local/${TRIGGER_BUILD}"
+                        manifestFile = getFileFromArtifactoryTarball(
+                            artServerUrl: habanalabsConstants.ARTIFACTORY_SERVER,
+                            artRepoPath: artRepoPath,
+                            tarName: tarballName,
+                            fileName: fileName,
+                            targetDir: '.',
+                            targetFileName: filePath
+                        )
+                        Map projectDetails = getProject(manifestFile, 'Megatron-LM-fork')
+                        branch = projectDetails.revision
+                    }
+                    if (env.COMPONENT_GITHUB_ORG){
+                        sh script: """
+                            git clone git@github.com:${env.COMPONENT_GITHUB_ORG}/Megatron-LM-fork.git
+                        """
+                    } else {
+                        sh script: """
+                            ssh-keyscan -p29418 -H gerrit.habana-labs.com >> ~/.ssh/known_hosts
+                            chmod 600 ~/.ssh/known_hosts
+                            git clone ssh://${SCM_USERNAME}@gerrit.habana-labs.com:29418/Megatron-LM-fork.git
+                        """
+                    }
+                    sh script: """
+                        git config --global --add safe.directory \$(pwd)
+                        cd Megatron-LM-fork
+                        git checkout ${branch}
+                    """
+                    if (env.GERRIT_REFSPEC != "" && env.GERRIT_PATCHSET_REVISION != "" && env.GIT_PROJECT == "Megatron-LM-fork"){
+                        sh "cd Megatron-LM-fork && git fetch ssh://${SCM_USERNAME}@gerrit.habana-labs.com:29418/Megatron-LM-fork ${env.GERRIT_REFSPEC} && git checkout FETCH_HEAD"
+                    }
+                }
+            }
+        }
+        stage('Show build info') {
+            environment {
+                MLM_FORK_ROOT = "${WORKSPACE}/Megatron-LM-fork"
+            }
+            steps {
+                script {
+                    sh '''#!/bin/bash -l
+                        cd Megatron-LM-fork && echo "${BUILD_NUMBER}: $(git rev-parse HEAD)"
+                    '''
+                }
+            }
+        }
+        stage('Run tests') {
+            environment {
+                MLM_FORK_ROOT = "${WORKSPACE}/Megatron-LM-fork"
+                LOGS_DIR = "${WORKSPACE}/logs"
+                MLM_TEST_TIMEOUT = "3600"
+            }
+            steps {
+                script {
+                    sh '''#!/bin/bash
+                        cd Megatron-LM-fork/.ci/scripts
+                        mkdir -p "${LOGS_DIR}/${TEST_SUITE}"
+                        case "${TEST_SUITE}" in
+                            "ci")
+                                export PYTHONIOENCODING=UTF-8
+                                ./run_tests.sh 2>&1 | tee /tmp/results.out
+                                ;;
+                            *)
+                                log "Not supported suite" "WARN"
+                                exit 1
+                                ;;
+                        esac
+                    '''
+                }
+            }
+            post {
+                always {
+                    script {
+                        sh '''
+                        if [[ "$(grep "Final Job Status" /tmp/results.out | awk '{print $4}')" == "0" ]]; then
+                            exit 0
+                        else
+                            exit 1
+                        fi
+                        '''
+                    }
+                }
+            }
+        }
+    }
+    post {
+        always {
+            cleanWs()
+        }
+    }
+}
