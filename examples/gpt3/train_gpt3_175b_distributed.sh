@@ -6,6 +6,7 @@
 
 export CUDA_DEVICE_MAX_CONNECTIONS=1
 
+# To run this script on 1-node-8-card, relavent parameters should be set
 GPUS_PER_NODE=8
 # Change for multinode config
 MASTER_ADDR=localhost
@@ -20,6 +21,12 @@ VOCAB_FILE=$3 #<Specify path to file>/gpt2-vocab.json
 MERGE_FILE=$4 #<Specify path to file>/gpt2-merges.txt
 DATA_PATH=$5 #<Specify path and file prefix>_text_document
 NUM_LAYERS=${HL_NUM_LAYERS:-96}
+TRAIN_ITERS=${HL_TRAIN_ITERS:-500000}
+DATA_TYPE=${HL_DATA_TYPE:-fp16}
+LOG_INTERVAL=${HL_LOG_INTERVAL:-100}
+EXIT_INTERVAL=${HL_EXIT_INTERVAL:-0}
+TP=${HL_TP:-8}
+PP=${HL_PP:-16}
 
 DISTRIBUTED_ARGS=(
     --nproc_per_node $GPUS_PER_NODE 
@@ -36,17 +43,18 @@ GPT_MODEL_ARGS=(
     --max-position-embeddings 2048 
 )
 
+# When setting "--train-iters", "--rampup-batch-size" should be None,
+# or an error is reported. So here we delete it.
 TRAINING_ARGS=(
     --micro-batch-size 1 
     --global-batch-size 1536 
-    --rampup-batch-size 16 16 5859375 
-    --train-iters 500000 
+    --train-iters ${TRAIN_ITERS} 
     --weight-decay 0.1 
     --adam-beta1 0.9 
     --adam-beta2 0.95 
     --init-method-std 0.006 
     --clip-grad 1.0 
-    --fp16
+    --${DATA_TYPE}
     --lr 6.0e-5 
     --lr-decay-style cosine 
     --min-lr 6.0e-6
@@ -56,8 +64,8 @@ TRAINING_ARGS=(
 )
 
 MODEL_PARALLEL_ARGS=(
-	--tensor-model-parallel-size 8 
-	--pipeline-model-parallel-size 16 
+	--tensor-model-parallel-size ${TP}
+	--pipeline-model-parallel-size ${PP}
 )
 
 DATA_ARGS=(
@@ -68,9 +76,10 @@ DATA_ARGS=(
 )
 
 EVAL_AND_LOGGING_ARGS=(
-    --log-interval 100
+    --log-interval ${LOG_INTERVAL}
     --save-interval 10000 
     --eval-interval 1000 
+    --exit-interval ${EXIT_INTERVAL}
     --save $CHECKPOINT_PATH 
     --load $CHECKPOINT_PATH 
     --eval-iters 10
