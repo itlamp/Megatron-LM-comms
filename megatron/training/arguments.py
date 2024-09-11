@@ -600,7 +600,7 @@ def validate_args(args, defaults={}):
 
     if cuda_available:
         if args.optimizer == "fusedadamw":
-            args.optimizer = "adamw"
+            args.optimizer = "adam"
         args.use_fused_rmsnorm = False
         args.use_fused_sdpa = False
         args.use_fused_sdpa_with_recompute = False
@@ -1208,7 +1208,7 @@ def _add_training_args(parser):
                        help='Enable bias only in the QKV linear layers',
                        dest='add_qkv_bias')
     group.add_argument('--optimizer', type=str, default='adam',
-                       choices=['adam', 'sgd', 'adamw', 'fusedadamw'],
+                       choices=['adam', 'sgd', 'fusedadamw'],
                        help='Optimizer function')
     group.add_argument('--dataloader-type', type=str, default=None,
                        choices=['single', 'cyclic', 'external'],

@@ -192,14 +192,13 @@ def _get_megatron_optimizer_based_on_param_groups(
     Returns:
         Instance of MegatronOptimizer.
     """
-    if config.optimizer in ['adam', 'adamw', 'fusedadamw']:
+    if config.optimizer in ['adam', 'fusedadamw']:
         optimizer_class = None
         if config.optimizer == 'adam':
             optimizer_class = Adam
-        elif config.optimizer == 'adamw':
-            optimizer_class = AdamW
         elif config.optimizer == 'fusedadamw':
             from habana_frameworks.torch.hpex.optimizers import FusedAdamW
+
             optimizer_class = FusedAdamW
         optimizer = optimizer_class(
             param_groups,

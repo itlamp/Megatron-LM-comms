@@ -18,8 +18,8 @@ except ImportError:
     try:
         from apex.optimizers import FusedAdam as Adam
     except ImportError:
-        from torch.optim import AdamW
-        Adam = AdamW
+        from torch.optim import AdamW as Adam
+
         HAVE_APEX_OR_TE = False
 
 from .. import parallel_state, tensor_parallel
@@ -38,7 +38,6 @@ from ..utils import is_real_cuda_device_available
 from .grad_scaler import MegatronGradScaler
 from .optimizer import MixedPrecisionOptimizer, _zero_grad_group_helper
 from .optimizer_config import OptimizerConfig
-
 
 logger = getLogger(__name__)
 
@@ -413,9 +412,7 @@ class DistributedOptimizer(MixedPrecisionOptimizer):
         """
 
         if is_real_cuda_device_available():
-            assert (
-                HAVE_APEX_OR_TE
-            ), f'Please install Apex or Transformer Engine to use '
+            assert HAVE_APEX_OR_TE, f'Please install Apex or Transformer Engine to use '
             'DistributedOptimizer.'
 
         super().__init__(
@@ -430,8 +427,8 @@ class DistributedOptimizer(MixedPrecisionOptimizer):
         except:
             FusedAdamW = None
         assert isinstance(
-            optimizer, (Adam, AdamW, FusedAdamW)
-        ), "Only Adam, AdamW and FusedAdamW currently supported, due to checkpointing requirements."
+            optimizer, (Adam, FusedAdamW)
+        ), "Only Adam and FusedAdamW currently supported, due to checkpointing requirements."
 
         # Model grad buffer ranges.
         assert per_model_buffers is not None, "per_model_buffers must be provided"
