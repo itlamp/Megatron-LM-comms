@@ -6,7 +6,6 @@ set -ex
 
 # Distributed training variables
 LAUNCHER_TYPE=${HL_LAUNCHER_TYPE:-mpirun}
-TOKENIZER_TYPE=${HL_TOKENIZER_TYPE:-GPTSentencePieceTokenizer}
 DATA_DIR=${HL_DATA_DIR_ROOT:-/data/datasets/red_pajama}
 DATA_CACHE_DIR=${HL_DATA_CACHE_DIR:-}
 DATA_FILE_PREFIX=${HL_DATA_FILE_PREFIX:-redpajama}
@@ -30,7 +29,7 @@ LOAD_DIR=${HL_LOAD_DIR:-}
 CHECKPOINTS_DIR=${HL_CHECKPOINTS_DIR:-}
 VERIFY_CKPT=${HL_VERIFY_CKPT:-1}
 TENSORBOARD_DIR=${HL_TENSORBOARD_DIR:-}
-KILL_SWITCH_FILE=${HL_KILL_SWITCH:-}
+KILL_SWITCH_FILE=${HL_KILL_SWITCH_FILE:-}
 HOSTSFILE=${HL_HOSTSFILE:-}
 CKP_ACT=${HL_CKP_ACT:-0}
 RECOMPUTE_NUM_LAYERS=${HL_RECOMPUTE_NUM_LAYERS:-1}
@@ -73,6 +72,7 @@ fi
 
 # Network size variables
 if [[ "${LLAMA_VER}" = "1" ]]; then
+    TOKENIZER_TYPE=${HL_TOKENIZER_TYPE:-GPTSentencePieceTokenizer}
     GLOBAL_BATCH_SIZE=${HL_GBS:-2048} # microbatches in the pipeline (computed as `GLOBAL_BATCH / (DP * MICRO_BATCH)`) should be divisible by the PP
     MAX_SEQ_LEN=${HL_SEQ_LEN:-2048}
     TRAIN_ITERS=${HL_TRAIN_ITERS:-250000}
@@ -108,6 +108,7 @@ if [[ "${LLAMA_VER}" = "1" ]]; then
         exit 1
     fi
 elif [[ "${LLAMA_VER}" = "2" ]]; then
+    TOKENIZER_TYPE=${HL_TOKENIZER_TYPE:-GPTSentencePieceTokenizer}
     GLOBAL_BATCH_SIZE=${HL_GBS:-1024} # microbatches in the pipeline (computed as `GLOBAL_BATCH / (DP * MICRO_BATCH)`) should be divisible by the PP
     MAX_SEQ_LEN=${HL_SEQ_LEN:-4096}
     TRAIN_ITERS=${HL_TRAIN_ITERS:-500000}
@@ -151,6 +152,7 @@ elif [[ "${LLAMA_VER}" = "2" ]]; then
         exit 1
     fi
 elif [ "${LLAMA_VER}" = "3.1" ]; then
+    TOKENIZER_TYPE=${HL_TOKENIZER_TYPE:-Llama3Tokenizer}
     GLOBAL_BATCH_SIZE=${HL_GBS:-2048} # microbatches in the pipeline (computed as `GLOBAL_BATCH / (DP * MICRO_BATCH)`) should be divisible by the PP
     MAX_SEQ_LEN=${HL_SEQ_LEN:-8192}
     TRAIN_ITERS=${HL_TRAIN_ITERS:-937500}
@@ -381,9 +383,9 @@ if [[ "${TRANSFORMER_IMPL}" = "transformer_engine" && FP8 -eq 1 ]]; then
     fi
 fi
 
-# handle kill switch argument
+# handle kill switch file argument
 if [[ -n "${KILL_SWITCH_FILE}" ]]; then
-    CMD="${CMD} --kill-switch-path ${KILL_SWITCH_FILE}"
+    CMD="${CMD} --kill-switch-file ${KILL_SWITCH_FILE}"
 fi
 
 if [[ -n "${PROFILE_TYPE}" ]]; then
