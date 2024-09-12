@@ -2,6 +2,7 @@
 # Copyright (c) 2024, NVIDIA CORPORATION.  All rights reserved.
 
 import torch
+
 from megatron.core import parallel_state
 
 
@@ -81,7 +82,7 @@ def aux_losses_tracker_save(
     tracker[name]["avg_group"] = avg_group
 
 
-def _aux_losses_tracker_clear(tracker: dict):
+def clear_aux_losses_tracker(tracker: dict):
     """Clear the auxiliary losses.
     Args:
         tracker (dict): The auxiliary losses dictionary to clear.
@@ -92,7 +93,7 @@ def _aux_losses_tracker_clear(tracker: dict):
         tracker[name]["avg_group"] = None
 
 
-def _aux_losses_tracker_reduce_across_ranks(tracker: dict):
+def reduce_aux_losses_tracker_across_ranks(tracker: dict):
     """Collect and reduce the auxiliary losses across ranks.
     Args:
         tracker (dict): The auxiliary losses dictionary to sum up.
@@ -115,11 +116,17 @@ def _aux_losses_tracker_reduce_across_ranks(tracker: dict):
 
 
 def aux_losses_tracker_track_metrics(
-        tracker: dict, loss_scale, iteration, writer, wandb_writer=None, total_loss_dict=None,
-        per_layer_logging=False, per_layer_prefix=None,
+    tracker: dict,
+    loss_scale,
+    iteration,
+    writer,
+    wandb_writer=None,
+    total_loss_dict=None,
+    per_layer_logging=False,
+    per_layer_prefix=None,
 ):
     # Aux loss logging
-    _aux_losses_tracker_reduce_across_ranks(tracker)
+    reduce_aux_losses_tracker_across_ranks(tracker)
     if writer is not None:
         aux_losses = {k: v['values'].float() * loss_scale for k, v in tracker.items()}
         for name, loss_list in aux_losses.items():
@@ -154,4 +161,4 @@ def aux_losses_tracker_track_metrics(
                         iteration,
                     )
 
-    _aux_losses_tracker_clear(tracker)
+    clear_aux_losses_tracker(tracker)
