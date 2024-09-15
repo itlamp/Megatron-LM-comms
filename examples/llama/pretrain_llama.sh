@@ -151,7 +151,7 @@ elif [[ "${LLAMA_VER}" = "2" ]]; then
         echo "invalid LLAMA_MODEL_SIZE: ${LLAMA_MODEL_SIZE}"
         exit 1
     fi
-elif [ "${LLAMA_VER}" = "3.1" ]; then
+elif [[ "${LLAMA_VER}" = "3.1" ]]; then
     TOKENIZER_TYPE=${HL_TOKENIZER_TYPE:-Llama3Tokenizer}
     GLOBAL_BATCH_SIZE=${HL_GBS:-2048} # microbatches in the pipeline (computed as `GLOBAL_BATCH / (DP * MICRO_BATCH)`) should be divisible by the PP
     MAX_SEQ_LEN=${HL_SEQ_LEN:-8192}
@@ -159,7 +159,7 @@ elif [ "${LLAMA_VER}" = "3.1" ]; then
     ADAM_EPS=1e-5
     LR_WARMUP_ITERS=8000
     ROTARY_BASE=500000
-    if [ "${LLAMA_MODEL_SIZE}" = "8" ]; then
+    if [[ "${LLAMA_MODEL_SIZE}" = "8" ]]; then
         # LLaMA3.1-8B model architecture
         NUM_LAYERS=${HL_NUM_LAYERS:-32} # must be divisible by PP
         HIDDEN_SIZE=4096
@@ -168,7 +168,7 @@ elif [ "${LLAMA_VER}" = "3.1" ]; then
         FFN_HIDDEN_SIZE=14336
         LR=3e-4
         MIN_LR=3e-6
-    elif [ "${LLAMA_MODEL_SIZE}" = "70" ]; then
+    elif [[ "${LLAMA_MODEL_SIZE}" = "70" ]]; then
         # LLaMA3.1-70B model architecture
         NUM_LAYERS=${HL_NUM_LAYERS:-80} # must be divisible by PP
         HIDDEN_SIZE=8192
@@ -177,7 +177,7 @@ elif [ "${LLAMA_VER}" = "3.1" ]; then
         FFN_HIDDEN_SIZE=28672
         LR=1.5e-4
         MIN_LR=1.5e-6
-    elif [ "${LLAMA_MODEL_SIZE}" = "405" ]; then
+    elif [[ "${LLAMA_MODEL_SIZE}" = "405" ]]; then
         # LLaMA3.1-405B model architecture
         NUM_LAYERS=${HL_NUM_LAYERS:-126} # must be divisible by PP
         HIDDEN_SIZE=16384
@@ -187,7 +187,7 @@ elif [ "${LLAMA_VER}" = "3.1" ]; then
         LR=8e-5
         MIN_LR=8e-7
     else
-        echo "incorrect HL_LLAMA_MODEL_SIZE=$LLAMA_MODEL_SIZE is set"
+        echo "incorrect HL_LLAMA_MODEL_SIZE=${LLAMA_MODEL_SIZE} is set"
         exit 1
     fi
 else
@@ -269,7 +269,7 @@ if [[ "${LAUNCHER_TYPE}" = "mpirun" ]]; then
     else
         CMD="${CMD} -x MASTER_ADDR=localhost"
     fi
-    CMD="$CMD -x MASTER_PORT=12345"
+    CMD="${CMD} -x MASTER_PORT=12345"
 elif [[ "${LAUNCHER_TYPE}" = "torchrun" ]]; then
     if [[ "${NUM_NODES}" -ne "1" ]]; then
         echo "NUM_NODES greater than 1 not supported by torchrun"
