@@ -715,8 +715,11 @@ def _add_transformer_engine_args(parser):
                        choices=['local', 'transformer_engine'],
                        help='Which Transformer implementation to use.')
     group.add_argument('--fp8-amax-reduce', action='store_true', default=False,
-                        help='Sync amax between workers',
-                        dest='fp8_amax_reduce')
+                       help='Sync amax between workers',
+                       dest='fp8_amax_reduce')
+    group.add_argument('--fp8-coverage', default='default',
+                       choices=['default', 'hp_mlp_row_parallel'],
+                       help='Select default (full) or selective options for fp8 model conversion.')
 
     return parser
 

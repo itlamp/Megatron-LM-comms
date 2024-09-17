@@ -60,6 +60,7 @@ USE_TORCH_COMPILE=${HL_USE_TORCH_COMPILE:-0}
 USE_LAZY_MODE=${HL_USE_LAZY_MODE:-1}
 SKIP_TRAIN=${HL_SKIP_TRAIN:-0}
 NUM_WORKERS=${HL_NUM_WORKERS:-2}
+FP8_COVERAGE=${HL_FP8_COVERAGE:-default}
 
 if [[ -z "${MEGATRON_LM_ROOT}" ]]; then
     MEGATRON_LM_ROOT=$(realpath "$(dirname "$0")"/../../)
@@ -397,6 +398,7 @@ if [[ "${TRANSFORMER_IMPL}" = "transformer_engine" && "${FP8}" -eq 1 ]]; then
     CMD="${CMD} --fp8-amax-compute-algo ${FP8_AMAX_COMPUTE_ALGO}"
     CMD="${CMD} --fp8-amax-history-len ${FP8_AMAX_HISTORY_LEN}"
     CMD="${CMD} --fp8-format ${FP8_FORMAT}"
+    CMD="${CMD} --fp8-coverage ${FP8_COVERAGE}"
 
     if [[ "${FP8_AMAX_REDUCE}" -eq 1 ]]; then
         CMD="${CMD} --fp8-amax-reduce"

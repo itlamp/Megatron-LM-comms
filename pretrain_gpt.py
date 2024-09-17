@@ -88,7 +88,8 @@ def model_provider(pre_process=True, post_process=True) -> Union[GPTModel, megat
                                                             args.num_experts,
                                                             args.moe_grouped_gemm,
                                                             args.qk_layernorm,
-                                                            enable_fused_sdpa)
+                                                            enable_fused_sdpa,
+                                                            args.fp8_coverage)
             else:
                 use_pre_norm = not args.apply_norm_post_sub_block
                 transformer_layer_spec = get_gpt_layer_local_spec(
