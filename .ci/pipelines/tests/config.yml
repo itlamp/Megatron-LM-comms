@@ -7,6 +7,15 @@ testJobConfig:
         hwType:
           asic:
 
+  unit_tests_hpu:
+    envVars:
+      IS_K8S_CONTAINER_TESTER: 'true'
+    devices:
+      gaudi2:
+        hwType:
+          asic:
+            cards: 8
+
   promote_llama_mlm_short_accuracy:
     devices:
       gaudi2:
