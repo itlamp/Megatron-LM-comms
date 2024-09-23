@@ -7,3 +7,6 @@ launchers:
   silentMode: false
   gerritTriggerMap:
   - repository: Megatron-LM-fork
+- testToLaunch: Megatron_LM_fork/Tests/Test_Megatron_LM_fork_gaudi2_asic_8cards_unit_tests_hpu
+  gerritTriggerMap:
+  - repository: Megatron-LM-fork
