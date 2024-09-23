@@ -1,12 +1,11 @@
 # LLM for PyTorch
 
-This directory provides scripts to train the GPT-based LLaMA models in the Megatron-LM repository on Intel® Gaudi® 2 AI accelerator.
+This directory provides scripts to train the GPT-based models in the Megatron-LM repository on Intel® Gaudi® 2 AI accelerator.
 Before you get started, make sure to review the [Supported Configuration](#supported-configuration).
 
 ## Table of Contents
 * [Megatron Overview](#megatron-overview)
 * [Setup](#setup)
-* [Supported Models](#supported-models)
 * [Supported Configuration](#supported-configuration)
 * [Changelog](#changelog)
 * [Known Issues](#known-issues)
@@ -69,12 +68,6 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
   echo 'root soft nofile  unlimited' >> /etc/security/limits.conf
   echo 'root hard nofile  unlimited' >> /etc/security/limits.conf
   ```
-
-
-# Supported Models
-| Models                                                                     | Mode        |
-| -------------------------------------------------------------------------- | ----------- |
-| [LLaMA 2](examples/llama/README.md)                                        | Pretraining |
 
 
 # Supported Configuration
