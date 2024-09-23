@@ -11,7 +11,7 @@ laion_path=${LAION_PATH}
 output_path=${OUTPUT_PATH}
 
 if [[ -z "$mlm_root" ]]; then
-    mlm_root=$(realpath $(dirname $0)/../../../)
+    mlm_root=$(realpath $(dirname $0)/../../../../)
 fi
 
 if [[ -z "$tokenizer_path" ]] || [[ -z "$laion_path" ]] || [[ -z "$output_path" ]]; then

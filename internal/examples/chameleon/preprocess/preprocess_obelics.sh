@@ -14,7 +14,7 @@ n_samples_in_partition=${N_SAMPLES_IN_PARTITION:-1000000} # default 1M
 run_stage=${RUN_STAGE:-all}                               # choices: all, create_urls, fetch_images, tokenize, finalize
 
 if [[ -z "$mlm_root" ]]; then
-    mlm_root=$(realpath $(dirname $0)/../../../)
+    mlm_root=$(realpath $(dirname $0)/../../../../)
 fi
 
 if [[ -z "$tokenizer_path" ]] || [[ -z "$output_path" ]]; then

@@ -1,7 +1,7 @@
 # Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
 
 import argparse
-from examples.chameleon.preprocess.dbs.preprocess_database import PreprocessDatabase
+from internal.examples.chameleon.preprocess.dbs.preprocess_database import PreprocessDatabase
 
 
 def get_args():

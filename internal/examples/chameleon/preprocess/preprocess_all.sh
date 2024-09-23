@@ -5,7 +5,7 @@
 # Common defs
 mlm_root=${MEGATRON_LM_ROOT:-}
 if [[ -z "$mlm_root" ]]; then
-    mlm_root=$(realpath "$(dirname "$0")"/../../../)
+    mlm_root=$(realpath "$(dirname "$0")"/../../../../)
 fi
 export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
 

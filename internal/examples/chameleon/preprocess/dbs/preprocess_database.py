@@ -1,7 +1,7 @@
 # Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
 
 import os
-from examples.chameleon.preprocess.dbs.db_lmdb import LMDBDatabase
+from internal.examples.chameleon.preprocess.dbs.db_lmdb import LMDBDatabase
 
 
 class PreprocessDatabase:

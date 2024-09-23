@@ -11,7 +11,7 @@ import multiprocessing as mp
 from tqdm import tqdm
 from datasets import load_dataset
 from chameleon.inference.chameleon import TokenManager
-from examples.chameleon.preprocess.dbs.preprocess_database import PreprocessDatabase
+from internal.examples.chameleon.preprocess.dbs.preprocess_database import PreprocessDatabase
 
 
 def get_args():

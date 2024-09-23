@@ -3,7 +3,7 @@
 import os
 import ujson
 import lmdb
-from examples.chameleon.preprocess.dbs.db_api import DatabaseAPI
+from internal.examples.chameleon.preprocess.dbs.db_api import DatabaseAPI
 
 
 class LMDBDatabase(DatabaseAPI):

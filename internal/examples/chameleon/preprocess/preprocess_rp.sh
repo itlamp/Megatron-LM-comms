@@ -14,7 +14,7 @@ n_parts=${N_PARTS:-64}
 process_cc_year=${PROCESS_CC_YEAR:-all}
 
 if [[ -z "$mlm_root" ]]; then
-    mlm_root=$(realpath $(dirname $0)/../../../)
+    mlm_root=$(realpath $(dirname $0)/../../../../)
 fi
 
 if [[ -z "$tokenizer_model" ]] || [[ -z "$rp_path" ]] || [[ -z "$output_path" ]]; then
