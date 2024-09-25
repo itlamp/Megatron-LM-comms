@@ -43,7 +43,7 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
 * Install the required packages using pip:
   ```bash
   pip install -r megatron/core/requirements.txt
-  pip install -r examples/llama/requirements.txt
+  pip install -r internal/examples/llama/requirements.txt
   ```
 
 * To run training on more than 128 cards, apply the below configuration changes:
@@ -60,7 +60,7 @@ Follow the instructions in https://github.com/bigscience-workshop/bigscience/tre
 The below provides the steps required to prepare your dataset. It is based on instructions in https://github.com/bigscience-workshop/bigscience/tree/master/data/oscar. This example uses the `zh` dataset.
 ### Step 0 :
 ```bash
-pip install -r $MEGATRON_LM_ROOT/examples/llama/requirements_preprocess.txt
+pip install -r $MEGATRON_LM_ROOT/internal/examples/llama/requirements_preprocess.txt
 git clone https://github.com/bigscience-workshop/bigscience.git
 cd bigscience/data/oscar
 # Edit the `oscar-to-jsonl.py` in the list language_subsets and remove the comment on unshuffled_deduplicated_zh and comment out unshuffled_deduplicated_en
@@ -149,17 +149,17 @@ must be shared and accessible across all nodes and launchers when running traini
 ## Multi-Card Training Examples
 * Run LLaMA 2 7B on 8 HPUs with BF16 precision:
   ```
-  HL_NUM_NODES=1 HL_PP=2 HL_TP=2 HL_DP=2 examples/llama/pretrain_llama.sh
+  HL_NUM_NODES=1 HL_PP=2 HL_TP=2 HL_DP=2 internal/examples/llama/pretrain_llama.sh
   ```
 
 * Run LLaMA 2 7B on 64 HPUs with BF16 precision:
   ```
-  HL_HOSTSFILE=examples/hostsfile HL_NUM_NODES=8 HL_PP=2 HL_TP=2 HL_DP=16 examples/llama/pretrain_llama.sh
+  HL_HOSTSFILE=examples/hostsfile HL_NUM_NODES=8 HL_PP=2 HL_TP=2 HL_DP=16 internal/examples/llama/pretrain_llama.sh
   ```
 
 * Run LLaMA 2 70B on 32 HPUs with BF16 precision:
   ```
-  HL_HOSTSFILE=examples/hostsfile HL_LLAMA_MODEL_SIZE=70 HL_NUM_NODES=4 HL_PP=4 HL_TP=8 HL_DP=1 examples/llama/pretrain_llama.sh
+  HL_HOSTSFILE=examples/hostsfile HL_LLAMA_MODEL_SIZE=70 HL_NUM_NODES=4 HL_PP=4 HL_TP=8 HL_DP=1 internal/examples/llama/pretrain_llama.sh
   ```
 
 
