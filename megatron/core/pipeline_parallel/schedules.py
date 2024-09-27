@@ -292,8 +292,12 @@ def forward_step(
 
     # Set the loss scale for the auxiliary loss of the MoE layer / Attention .
     # Since we use a trick to do backward on the auxiliary loss, we need to set the scale explicitly.
-    use_moe_aux_loss_scaler = hasattr(config, 'num_moe_experts') and config.num_moe_experts is not None
-    use_attention_aux_loss_scaler = config.attention_z_loss_coeff > 0.0
+    use_moe_aux_loss_scaler = (
+        hasattr(config, 'num_moe_experts') and config.num_moe_experts is not None
+    )
+    use_attention_aux_loss_scaler = (
+        hasattr(config, 'num_moe_experts') and config.attention_z_loss_coeff > 0.0
+    )
     if use_moe_aux_loss_scaler or use_attention_aux_loss_scaler:
         # Calculate the loss scale based on the grad_scale_func if available, else default to 1.
         loss_scale = (

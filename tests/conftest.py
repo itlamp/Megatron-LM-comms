@@ -55,11 +55,6 @@ unit_tests_to_deselect = {
     'https://jira.habana-labs.com/browse/SW-202661': [
         'tests/unit_tests/tensor_parallel/test_random.py::test_checkpoint',
     ],
-    'https://jira.habana-labs.com/browse/SW-201766': [
-        'tests/unit_tests/pipeline_parallel/test_schedules.py::test_forward_backward_func_without_pipeline_parallel',
-        'tests/unit_tests/pipeline_parallel/test_schedules.py::test_forward_backward_func_with_pipeline_parallel',
-        'tests/unit_tests/pipeline_parallel/test_schedules.py::test_forward_backward_func_with_interleaving',
-    ],
     'https://jira.habana-labs.com/browse/SW-201768': [
         'tests/unit_tests/distributed/test_param_and_grad_buffer.py::test_bucket_sizes[False-True-None]',
         'tests/unit_tests/distributed/test_param_and_grad_buffer.py::test_bucket_sizes[False-True-9999]',
