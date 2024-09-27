@@ -103,18 +103,6 @@ unit_tests_to_deselect = {
         'tests/unit_tests/models/test_t5_model.py::TestT5Model::test_load_state_dict',
         'tests/unit_tests/transformer/test_spec_customization.py::TestSpecCustomization::test_build_module',
     ],
-    'https://jira.habana-labs.com/browse/SW-202748': [
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_allgather_dispatcher[8-1-1]',
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_allgather_dispatcher[4-2-1]',
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_allgather_dispatcher[1-1-8]',
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_allgather_dispatcher[2-1-4]',
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_allgather_dispatcher[2-2-2]',
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_a2a_dispatcher[8-1-1]',
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_a2a_dispatcher[4-2-1]',
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_a2a_dispatcher[1-1-8]',
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_a2a_dispatcher[2-1-4]',
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_a2a_dispatcher[2-2-2]',
-    ],
     'https://jira.habana-labs.com/browse/SW-202749': [
         'tests/unit_tests/transformer/moe/test_a2a_token_dispatcher.py::TestAlltoAllDispatcher::test_forward_backward[1-8]',
         'tests/unit_tests/transformer/moe/test_a2a_token_dispatcher.py::TestAlltoAllDispatcher::test_forward_backward[4-2]',

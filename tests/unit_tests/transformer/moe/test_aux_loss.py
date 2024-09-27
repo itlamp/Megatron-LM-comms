@@ -26,7 +26,7 @@ class AuxlossTestContainer(MoEModelTestContainer):
         ans = self.partition_input(baseline_grad)
         assert torch.allclose(aux_loss_grad, ans), f"Diff: {(aux_loss_grad/ans).mean()}"
         loss = parallel_state.get_moe_layer_wise_logging_tracker()['load_balancing_loss']
-        clear_aux_losses_tracker()
+        clear_aux_losses_tracker(parallel_state.get_moe_layer_wise_logging_tracker())
 
 class TestAuxLoss:
     def setup_method(self, method):
@@ -48,7 +48,7 @@ class TestAuxLoss:
         probs.sum().mul_(0).backward() # zero out the main gradients
         self.baseline_grad = self.input.grad
         self.input.grad = None
-        clear_aux_losses_tracker()
+        clear_aux_losses_tracker(parallel_state.get_moe_layer_wise_logging_tracker())
 
     def teardown_method(self, method):
         Utils.destroy_model_parallel()
