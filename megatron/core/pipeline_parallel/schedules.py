@@ -296,7 +296,7 @@ def forward_step(
         hasattr(config, 'num_moe_experts') and config.num_moe_experts is not None
     )
     use_attention_aux_loss_scaler = (
-        hasattr(config, 'num_moe_experts') and config.attention_z_loss_coeff > 0.0
+        hasattr(config, 'attention_z_loss_coeff') and config.attention_z_loss_coeff > 0.0
     )
     if use_moe_aux_loss_scaler or use_attention_aux_loss_scaler:
         # Calculate the loss scale based on the grad_scale_func if available, else default to 1.
