@@ -21,6 +21,7 @@ try:
         IntelTEColumnParallelLinear,
         IntelTEDotProductAttention,
         IntelTERowParallelLinear,
+        IntelTEColumnParallelLinear
     )
 except:
     pass

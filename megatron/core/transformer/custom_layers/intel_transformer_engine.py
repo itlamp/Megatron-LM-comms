@@ -133,9 +133,6 @@ class IntelTERowParallelLinear(IntelTELinear):
                 "Transformer Engine linear layers do not support input_is_parallel = False"
             )
 
-        if is_expert:
-            raise ValueError('Transformer Engine linear layers do not yet support MoE')
-
         super().__init__(
             input_size=input_size,
             output_size=output_size,
@@ -177,9 +174,6 @@ class IntelTEColumnParallelLinear(IntelTELinear):
     ):
         if gather_output:
             raise ValueError('Transformer Engine linear layers do not support gather_output = True')
-
-        if is_expert:
-            raise ValueError('Transformer Engine linear layers do not yet support MoE')
 
         super().__init__(
             input_size=input_size,

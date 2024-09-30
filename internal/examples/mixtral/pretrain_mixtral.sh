@@ -70,6 +70,11 @@ PROFILE_TYPE=${HL_PROFILE_TYPE:-}  # provide either of pt, pt-full, hltv
 PROFILE_STEP_START=${HL_PROFILE_STEP_START:-3}
 PROFILE_STEP_END=${HL_PROFILE_STEP_END:-4}
 
+FP8=${HL_FP8:-0}
+FP8_FORMAT=${HL_FP8_FORMAT:-hybrid} # hybrid or e5m2
+FP8_MARGIN=${HL_FP8_MARGIN:-0}
+FP8_AMAX_COMPUTE_ALGO=${HL_FP8_AMAX_COMPUTE_ALGO:-max} # max or most_recent
+
 # Following configuration are dependant on specific model definitions, but can
 # be overridden for debug purposes
 # - HL_MOE_NUM_EXPERTS
@@ -142,7 +147,7 @@ TOTAL_TOKENS=$((250000 * $TOKENS_IN_BATCH))  # ~1T tokens
 # PATHs
 
 if [[ -z "$MEGATRON_LM_ROOT" ]]; then
-    MEGATRON_LM_ROOT=$(realpath $(dirname $0)/../../)
+    MEGATRON_LM_ROOT=$(realpath $(dirname $0)/../../../)
 fi
 
 if [[ -z "$TOKENIZER_MODEL" ]]; then
@@ -370,6 +375,23 @@ fi
 
 if [ ! -z "$CACHE_PATH" ]; then
     CMD="${CMD} --data-cache-path ${CACHE_PATH}"
+fi
+
+# fp8 args
+if [[ "${TRANSFORMER_IMPL}" = "transformer_engine" && FP8 -eq 1 ]]; then
+
+    FP8_MEASURE_INTERVAL=${HL_FP8_MEASURE_INTERVAL:-$(( GLOBAL_BATCH / MICRO_BATCH / DP ))}
+    FP8_AMAX_HISTORY_LEN=${HL_FP8_AMAX_HISTORY_LEN:-$(( GLOBAL_BATCH / MICRO_BATCH / DP ))}
+
+    CMD="${CMD} --fp8-interval ${FP8_MEASURE_INTERVAL}"
+    CMD="${CMD} --fp8-margin ${FP8_MARGIN}"
+    CMD="${CMD} --fp8-amax-compute-algo ${FP8_AMAX_COMPUTE_ALGO}"
+    CMD="${CMD} --fp8-amax-history-len ${FP8_AMAX_HISTORY_LEN}"
+    CMD="${CMD} --fp8-format ${FP8_FORMAT}"
+
+    if [[ "${HL_FP8_AMAX_REDUCE}" -eq 1 ]]; then
+        CMD="${CMD} --fp8-amax-reduce"
+    fi
 fi
 
 # run script
