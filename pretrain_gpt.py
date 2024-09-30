@@ -87,7 +87,6 @@ def model_provider(pre_process=True, post_process=True) -> Union[GPTModel, megat
                                                             args.num_experts,
                                                             args.moe_grouped_gemm,
                                                             args.qk_layernorm,
-                                                            args.normalization,
                                                             enable_fused_sdpa)
             else:
                 use_pre_norm = not args.apply_norm_post_sub_block
