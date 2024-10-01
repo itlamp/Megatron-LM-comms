@@ -55,6 +55,8 @@ CHECKPOINT_SAVE=${HL_SAVE:-1}
 SAVE_INTERVAL=${HL_SAVE_INTERVAL:-2000}
 USE_DIST_CKPT=${HL_USE_DIST_CKPT:-0}
 DIST_CKPT_FORMAT=${HL_DIST_CKPT_FORMAT:-torch_dist}
+OVERRIDE_OPT_PARAM_SCHEDULER=${HL_OVERRIDE_OPT_PARAM_SCHEDULER:-0}
+USE_CKPT_OPT_PARAM_SCHEDULER=${HL_USE_CKPT_OPT_PARAM_SCHEDULER:-0}
 LOAD_DIR=${HL_LOAD_DIR:-}
 CHECKPOINTS_DIR=${HL_CHECKPOINTS_DIR:-}
 TENSORBOARD_DIR=${HL_TENSORBOARD_DIR:-}
@@ -140,7 +142,7 @@ TOTAL_TOKENS=$((250000 * $TOKENS_IN_BATCH))  # ~1T tokens
 # PATHs
 
 if [[ -z "$MEGATRON_LM_ROOT" ]]; then
-    MEGATRON_LM_ROOT=$(realpath $(dirname $0)/../)
+    MEGATRON_LM_ROOT=$(realpath $(dirname $0)/../../)
 fi
 
 if [[ -z "$TOKENIZER_MODEL" ]]; then
@@ -341,6 +343,17 @@ if [ $CHECKPOINT_SAVE -eq 1 ]; then
         CMD="${CMD} --use-dist-ckpt"
         CMD="${CMD} --dist-ckpt-format ${DIST_CKPT_FORMAT}"
     fi
+fi
+
+if [[ $OVERRIDE_OPT_PARAM_SCHEDULER -eq 1 && $USE_CKPT_OPT_PARAM_SCHEDULER -eq 1 ]]; then
+    echo "Both OVERRIDE_OPT_PARAM_SCHEDULER and USE_CKPT_OPT_PARAM_SCHEDULER are set"
+    exit 1
+fi
+if [ $OVERRIDE_OPT_PARAM_SCHEDULER -eq 1 ]; then
+    CMD="${CMD} --override-opt_param-scheduler"
+fi
+if [ $USE_CKPT_OPT_PARAM_SCHEDULER -eq 1 ]; then
+    CMD="${CMD} --use-checkpoint-opt_param-scheduler"
 fi
 
 if [ "$TOKENIZER_TYPE" = "GPTSentencePieceTokenizer" ]; then
