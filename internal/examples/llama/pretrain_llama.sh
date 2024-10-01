@@ -302,6 +302,7 @@ CMD="${CMD} \
     --num-layers ${NUM_LAYERS} \
     --hidden-size ${HIDDEN_SIZE} \
     --num-attention-heads ${NUM_HEADS} \
+    --group-query-attention \
     --num-query-groups ${NUM_QUERY_GROUPS} \
     --ffn-hidden-size ${FFN_HIDDEN_SIZE} \
     --position-embedding-type rope \
