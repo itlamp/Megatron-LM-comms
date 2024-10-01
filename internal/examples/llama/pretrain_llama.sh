@@ -254,7 +254,6 @@ if [[ "${NUM_NODES}" -ne "1" ]] && [[ -z "${HOSTSFILE}" ]]; then
 fi
 
 # Setting the environment variables
-MLM_HPU_MAIN_GRAD_FLATTEN=1
 PT_HPU_GPU_MIGRATION=1
 
 # Set training command
@@ -264,7 +263,6 @@ if [[ "${LAUNCHER_TYPE}" = "mpirun" ]]; then
     CMD="${CMD} --allow-run-as-root"
     CMD="${CMD} -n ${NUM_DEVICES}"
     CMD="${CMD} --bind-to none"
-    CMD="${CMD} -x MLM_HPU_MAIN_GRAD_FLATTEN=${MLM_HPU_MAIN_GRAD_FLATTEN}"
     CMD="${CMD} -x PT_HPU_GPU_MIGRATION=${PT_HPU_GPU_MIGRATION}"
     if [[ "${NUM_NODES}" -ne "1" ]]; then
         CMD="${CMD} -hostfile ${HOSTSFILE}"
@@ -278,7 +276,6 @@ elif [[ "${LAUNCHER_TYPE}" = "torchrun" ]]; then
         echo "NUM_NODES greater than 1 not supported by torchrun"
         exit 1
     fi
-    export MLM_HPU_MAIN_GRAD_FLATTEN=${MLM_HPU_MAIN_GRAD_FLATTEN}
     export PT_HPU_GPU_MIGRATION=${PT_HPU_GPU_MIGRATION}
     CMD="${CMD} torchrun"
     CMD="${CMD} --nnodes ${NUM_NODES}"

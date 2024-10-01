@@ -6,7 +6,7 @@ run_habana_megatron_lm_linters(){
     __linters_status=$?
     if [ $__linters_status -ne 0 ]; then
         echo "FAILURE: Please check listed directories and fix all issues."
-        echo "More about tests' rules can be found in: https://confluence.habana-labs.com/display/Frameworks/Megatron-LM+CI"
+        echo "More about tests rules can be found in: https://confluence.habana-labs.com/display/Frameworks/Megatron-LM+CI"
         return $__linters_status
     fi
 }

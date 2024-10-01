@@ -1382,9 +1382,11 @@ def evaluate(forward_step_func,
                             total_loss_dict[key] = torch.tensor([0.0, 0.0], dtype=torch.float).cuda()
                         val = loss_dict[key]
                         if isinstance(val, tuple) or isinstance(val, list):
-                            total_loss_dict[key] += torch.tensor([val[0], val[1]], dtype=torch.float).cuda()
+                            total_loss_dict[key][0] += val[0]
+                            total_loss_dict[key][1] += val[1]
                         else:
-                            total_loss_dict[key] += torch.tensor([val[0], 1], dtype=torch.float).cuda()
+                            total_loss_dict[key][0] += val
+                            total_loss_dict[key][1] += 1
 
             args.consumed_valid_samples += eval_batch_size
 

@@ -200,7 +200,6 @@ if [ "$NUM_NODES" -ne "1" -a -z "$HOSTSFILE" ]; then
     cat $etc_mpi_hostfile | xargs -I{} echo {} slots=8 >> ${HOSTSFILE}
 fi
 
-MLM_HPU_MAIN_GRAD_FLATTEN=1
 PT_HPU_GPU_MIGRATION=1
 CUDA_DEVICE_MAX_CONNECTIONS=1
 CMD=""
@@ -210,7 +209,6 @@ if [ "$LAUNCHER_TYPE" = "mpirun" ]; then
     CMD="$CMD --allow-run-as-root"
     CMD="$CMD -n ${NUM_DEVICES}"
     CMD="$CMD --bind-to none"
-    CMD="$CMD -x MLM_HPU_MAIN_GRAD_FLATTEN=$MLM_HPU_MAIN_GRAD_FLATTEN"
     CMD="$CMD -x PT_HPU_GPU_MIGRATION=$PT_HPU_GPU_MIGRATION"
     CMD="$CMD -x CUDA_DEVICE_MAX_CONNECTIONS=$CUDA_DEVICE_MAX_CONNECTIONS"
     if [ "$NUM_NODES" -ne "1" ]; then
@@ -225,7 +223,6 @@ elif [ "$LAUNCHER_TYPE" = "torchrun" ]; then
         echo "NUM_NODES greater than 1 not supported by torchrun"
         exit 1
     fi
-    export MLM_HPU_MAIN_GRAD_FLATTEN=$MLM_HPU_MAIN_GRAD_FLATTEN
     export PT_HPU_GPU_MIGRATION=$PT_HPU_GPU_MIGRATION
     export CUDA_DEVICE_MAX_CONNECTIONS=$CUDA_DEVICE_MAX_CONNECTIONS
     CMD="$CMD torchrun"

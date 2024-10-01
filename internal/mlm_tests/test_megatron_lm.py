@@ -1,9 +1,10 @@
-import re
-import sys
+from datetime import datetime
 import os
 from pathlib import Path
+import re
+import sys
+import subprocess
 from typing import Union
-from datetime import datetime
 
 def is_file_in_ignored_list(paths_to_ignore, file):
     if not paths_to_ignore:
@@ -157,7 +158,7 @@ def test_private_flags_usage(input_file):
     return True
 
 
-def test_copyright_header(file_path: Union[str, Path], current_year: str) -> bool:
+def test_copyright_header(file_path: Union[str, Path], current_year: str, upstream_last_commit: str) -> bool:
     """
     Check if a Python file has a copyright header.
 
@@ -176,6 +177,19 @@ def test_copyright_header(file_path: Union[str, Path], current_year: str) -> boo
         paths_to_check, file_path
     ):
         return True
+
+    if upstream_last_commit:
+        mlm_root_dir = os.path.join(os.path.dirname(__file__),
+                                    os.path.pardir, os.path.pardir)
+        relative_file_path = os.path.relpath(os.path.join(os.path.dirname(__file__),
+                                      os.path.pardir, os.path.pardir,
+                                      file_path))
+        subprocess.check_output(f"cd {mlm_root_dir}", shell=True, encoding="ascii")
+        cmd = f"git diff {upstream_last_commit} {relative_file_path}"
+        out = subprocess.check_output(cmd, shell=True, encoding="ascii")
+        subprocess.check_output(f"cd -", shell=True, encoding="ascii")
+        if not out:
+            return True
 
     # Convert to Path object for easier handling
     path = Path(file_path)
@@ -202,6 +216,12 @@ def test_copyright_header(file_path: Union[str, Path], current_year: str) -> boo
 def all_tests_correct():
     correct_all = True
     current_year = str(datetime.now().year)
+    upstream_last_commit = ""
+    last_commit_path = os.path.abspath(os.path.join(os.path.dirname(__file__),
+                                       os.path.pardir, "versions/last_commit.txt"))
+    with open(last_commit_path) as f:
+        upstream_last_commit = f.readline().strip()
+
     for path in sys.argv[1:]:
 
         correct_all = all(
@@ -211,7 +231,7 @@ def all_tests_correct():
                 test_experimental_flag_presence(path),
                 test_software_data(path),
                 test_private_flags_usage(path),
-                test_copyright_header(path, current_year),
+                test_copyright_header(path, current_year, upstream_last_commit),
                 correct_all,
             ]
         )
