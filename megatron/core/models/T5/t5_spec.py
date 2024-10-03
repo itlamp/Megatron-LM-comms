@@ -1,7 +1,6 @@
 # Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
 
 from megatron.core.fusions.fused_bias_dropout import get_bias_dropout_add
-from megatron.core.fusions.fused_dot_product_attention import FusedDotProductAttention
 from megatron.core.tensor_parallel.layers import ColumnParallelLinear, RowParallelLinear
 from megatron.core.transformer.attention import (
     CrossAttention,
@@ -49,43 +48,6 @@ except ImportError:
     warnings.warn(f'Apex is not installed. Falling back to Torch LayerNorm')
     LNImpl = WrappedTorchLayerNorm
 
-try:
-    from megatron.core.transformer.custom_layers.intel_transformer_engine import (
-        IntelTEColumnParallelLinear,
-        IntelTEDotProductAttention,
-        IntelTELayerNormColumnParallelLinear,
-        IntelTENorm,
-        IntelTERowParallelLinear,
-    )
-except:
-    pass
-
-
-enable_fsdpa = False
-if HAVE_TE:
-    core_attention_class = TEDotProductAttention
-    linear_kv = TEColumnParallelLinear
-    linear_proj = TERowParallelLinear
-    linear_q = TEColumnParallelLinear
-    linear_qkv = TELayerNormColumnParallelLinear
-    normalization_class = TENorm
-else:
-    try:
-        from intel_transformer_engine.utils import is_gaudi3
-    except:
-        from habana_transformer_engine.utils import is_gaudi3
-    if is_gaudi3() and enable_fsdpa:
-        core_attention_class = IntelTEDotProductAttention
-    elif enable_fsdpa:
-        core_attention_class = FusedDotProductAttention
-    else:
-        core_attention_class = DotProductAttention
-    linear_kv = IntelTEColumnParallelLinear
-    linear_proj = IntelTERowParallelLinear
-    linear_q = IntelTEColumnParallelLinear
-    linear_qkv = IntelTELayerNormColumnParallelLinear
-    normalization_class = IntelTENorm
-
 
 def encoder_model_with_transformer_engine_default_spec() -> ModuleSpec:
     """T5 encoder TE spec (uses Transformer Engine components)."""
@@ -97,9 +59,9 @@ def encoder_model_with_transformer_engine_default_spec() -> ModuleSpec:
                 module=SelfAttention,
                 params={"attn_mask_type": AttnMaskType.padding},
                 submodules=SelfAttentionSubmodules(
-                    linear_qkv=linear_qkv,
-                    core_attention=core_attention_class,
-                    linear_proj=linear_proj,
+                    linear_qkv=TELayerNormColumnParallelLinear,
+                    core_attention=TEDotProductAttention,
+                    linear_proj=TERowParallelLinear,
                     q_layernorm=IdentityOp,
                     k_layernorm=IdentityOp,
                 ),
@@ -108,8 +70,8 @@ def encoder_model_with_transformer_engine_default_spec() -> ModuleSpec:
             mlp=ModuleSpec(
                 module=MLP,
                 submodules=MLPSubmodules(
-                    linear_fc1=linear_qkv,
-                    linear_fc2=linear_proj,
+                    linear_fc1=TELayerNormColumnParallelLinear,
+                    linear_fc2=TERowParallelLinear,
                 ),
             ),
             mlp_bda=get_bias_dropout_add,
@@ -127,30 +89,30 @@ def decoder_model_with_transformer_engine_default_spec() -> ModuleSpec:
                 module=SelfAttention,
                 params={"attn_mask_type": AttnMaskType.causal},
                 submodules=SelfAttentionSubmodules(
-                    linear_qkv=linear_qkv,
-                    core_attention=core_attention_class,
-                    linear_proj=linear_proj,
+                    linear_qkv=TELayerNormColumnParallelLinear,
+                    core_attention=TEDotProductAttention,
+                    linear_proj=TERowParallelLinear,
                     q_layernorm=IdentityOp,
                     k_layernorm=IdentityOp,
                 ),
             ),
             self_attn_bda=get_bias_dropout_add,
-            pre_cross_attn_layernorm=normalization_class,
+            pre_cross_attn_layernorm=TENorm,
             cross_attention=ModuleSpec(
                 module=CrossAttention,
                 submodules=CrossAttentionSubmodules(
-                    linear_q=linear_q,
-                    linear_kv=linear_kv,
-                    core_attention=core_attention_class,
-                    linear_proj=linear_proj,
+                    linear_q=TEColumnParallelLinear,
+                    linear_kv=TEColumnParallelLinear,
+                    core_attention=TEDotProductAttention,
+                    linear_proj=TERowParallelLinear,
                 ),
             ),
             cross_attn_bda=get_bias_dropout_add,
             mlp=ModuleSpec(
                 module=MLP,
                 submodules=MLPSubmodules(
-                    linear_fc1=linear_qkv,
-                    linear_fc2=linear_proj,
+                    linear_fc1=TELayerNormColumnParallelLinear,
+                    linear_fc2=TERowParallelLinear,
                 ),
             ),
             mlp_bda=get_bias_dropout_add,
@@ -251,9 +213,7 @@ def get_t5_encoder_with_transformer_engine_block_spec(
     """
 
     layer_spec = encoder_model_with_transformer_engine_default_spec()
-    block_spec = TransformerBlockSubmodules(
-        [layer_spec] * num_layers, layer_norm=normalization_class
-    )
+    block_spec = TransformerBlockSubmodules([layer_spec] * num_layers, layer_norm=TENorm)
     return block_spec
 
 
@@ -267,9 +227,7 @@ def get_t5_decoder_with_transformer_engine_block_spec(
     """
 
     layer_spec = decoder_model_with_transformer_engine_default_spec()
-    block_spec = TransformerBlockSubmodules(
-        [layer_spec] * num_layers, layer_norm=normalization_class
-    )
+    block_spec = TransformerBlockSubmodules([layer_spec] * num_layers, layer_norm=TENorm)
     return block_spec
 
 
@@ -281,9 +239,7 @@ def get_t5_encoder_with_local_block_spec(num_layers: int) -> TransformerBlockSub
     """
 
     layer_spec = encoder_model_with_local_spec()
-    block_spec = TransformerBlockSubmodules(
-        [layer_spec] * num_layers, layer_norm=normalization_class
-    )
+    block_spec = TransformerBlockSubmodules([layer_spec] * num_layers, layer_norm=TENorm)
     return block_spec
 
 
@@ -295,7 +251,5 @@ def get_t5_decoder_with_local_block_spec(num_layers: int) -> TransformerBlockSub
     """
 
     layer_spec = decoder_model_with_local_spec()
-    block_spec = TransformerBlockSubmodules(
-        [layer_spec] * num_layers, layer_norm=normalization_class
-    )
+    block_spec = TransformerBlockSubmodules([layer_spec] * num_layers, layer_norm=TENorm)
     return block_spec

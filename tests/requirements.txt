@@ -1,5 +1,4 @@
 flask-restful
-numpy==1.23.5
 pytest
 pytest-cov
 pytest_mock

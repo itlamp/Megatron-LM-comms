@@ -16,26 +16,9 @@ from megatron.core.packed_seq_params import PackedSeqParams
 from megatron.core.parallel_state import get_tensor_model_parallel_group
 from megatron.core.tensor_parallel import get_cuda_rng_tracker
 from megatron.core.transformer.enums import AttnMaskType
-from megatron.core.transformer.rmsnorm import RMSNorm
 from megatron.core.transformer.transformer_config import TransformerConfig
 from megatron.core.transformer.utils import make_sharded_tensors_for_checkpoint
 from megatron.core.utils import divide
-
-try:
-    import apex
-
-    from megatron.core.fusions.fused_layer_norm import FusedLayerNorm
-
-    HAVE_APEX = True
-    LNImpl = FusedLayerNorm
-except ImportError:
-    HAVE_APEX = False
-    import warnings
-
-    from megatron.core.transformer.torch_layer_norm import WrappedTorchLayerNorm
-
-    warnings.warn(f'Apex is not installed. Falling back to Torch LayerNorm')
-    LNImpl = WrappedTorchLayerNorm
 
 try:
     try:
@@ -57,38 +40,6 @@ def _get_extra_te_kwargs(config: TransformerConfig):
 
     extra_transformer_engine_kwargs["device"] = "hpu"
     return extra_transformer_engine_kwargs
-
-
-class IntelTENorm:
-    """
-    A conditional wrapper to initialize an instance of local `LayerNorm` or `RMSNorm`
-    based on input
-    """
-
-    # TODO should we ditch normalization config and just use spec to choose LayerNorm vs RMSNorm?
-    def __new__(
-        cls,
-        config: TransformerConfig,
-        hidden_size: int,
-        eps: float = 1e-5,
-    ):
-        if config.normalization == "LayerNorm":
-            instance = LNImpl(
-                config=config,
-                hidden_size=hidden_size,
-                eps=eps,
-                zero_centered_gamma=config.layernorm_zero_centered_gamma,
-            )
-        elif config.normalization == "RMSNorm":
-            instance = RMSNorm(
-                config=config,
-                hidden_size=hidden_size,
-                eps=eps,
-            )
-        else:
-            raise Exception('Only LayerNorm and RMSNorm are curently supported')
-
-        return instance
 
 
 class IntelTELinear(te.Linear):
@@ -158,10 +109,10 @@ class IntelTELinear(te.Linear):
         return out, None
 
 
-class IntelTELayerNormColumnParallelLinear(IntelTELinear):
+class IntelTERowParallelLinear(IntelTELinear):
     """
-    Wrapper for the Intel Transformer-Engine's `Linear` layer that combines
-    local layernorm and TE linear layers
+    Wrapper for the Intel Transformer-Engine's `Linear` layer but specialized similar
+    to megatron's `RowParallelLinear` layer.
     """
 
     def __init__(
@@ -171,15 +122,16 @@ class IntelTELayerNormColumnParallelLinear(IntelTELinear):
         *,
         config: ModelParallelConfig,
         init_method: Callable,
-        gather_output: bool,
         bias: bool,
+        input_is_parallel: bool,
         skip_bias_add: bool,
         is_expert: bool,
-        skip_weight_param_allocation: bool = False,
         tp_comm_buffer_name: str = None,
     ):
-        if gather_output:
-            raise ValueError('Transformer Engine linear layers do not support gather_output = True')
+        if not input_is_parallel:
+            raise ValueError(
+                "Transformer Engine linear layers do not support input_is_parallel = False"
+            )
 
         if is_expert:
             raise ValueError('Transformer Engine linear layers do not yet support MoE')
@@ -187,24 +139,19 @@ class IntelTELayerNormColumnParallelLinear(IntelTELinear):
         super().__init__(
             input_size=input_size,
             output_size=output_size,
-            parallel_mode="column",
+            parallel_mode="row",
             config=config,
             init_method=condition_init_method(config, init_method),
             bias=bias,
             skip_bias_add=skip_bias_add,
-            skip_weight_param_allocation=skip_weight_param_allocation,
+            skip_weight_param_allocation=False,  # We don't currently use this for row parallel layers
         )
-        self.input_normalization = IntelTENorm(config, input_size, config.layernorm_epsilon)
-
-    def forward(self, x):
-        x = self.input_normalization(x)
-        return super().forward(x)
 
     def sharded_state_dict(self, prefix='', sharded_offsets=(), metadata=None):
-        """Sharding along axis 0, bias sharded"""
+        """Sharding along axis 1, bias not sharded"""
         state_dict = self.state_dict(prefix='', keep_vars=True)
         return make_sharded_tensors_for_checkpoint(
-            state_dict, prefix, {'weight': 0, 'bias': 0}, sharded_offsets
+            state_dict, prefix, {'weight': 1}, sharded_offsets
         )
 
 
@@ -250,52 +197,6 @@ class IntelTEColumnParallelLinear(IntelTELinear):
         state_dict = self.state_dict(prefix='', keep_vars=True)
         return make_sharded_tensors_for_checkpoint(
             state_dict, prefix, {'weight': 0, 'bias': 0}, sharded_offsets
-        )
-
-
-class IntelTERowParallelLinear(IntelTELinear):
-    """
-    Wrapper for the Intel Transformer-Engine's `Linear` layer but specialized similar
-    to megatron's `RowParallelLinear` layer.
-    """
-
-    def __init__(
-        self,
-        input_size: int,
-        output_size: int,
-        *,
-        config: ModelParallelConfig,
-        init_method: Callable,
-        bias: bool,
-        input_is_parallel: bool,
-        skip_bias_add: bool,
-        is_expert: bool,
-        tp_comm_buffer_name: str = None,
-    ):
-        if not input_is_parallel:
-            raise ValueError(
-                "Transformer Engine linear layers do not support input_is_parallel = False"
-            )
-
-        if is_expert:
-            raise ValueError('Transformer Engine linear layers do not yet support MoE')
-
-        super().__init__(
-            input_size=input_size,
-            output_size=output_size,
-            parallel_mode="row",
-            config=config,
-            init_method=condition_init_method(config, init_method),
-            bias=bias,
-            skip_bias_add=skip_bias_add,
-            skip_weight_param_allocation=False,  # We don't currently use this for row parallel layers
-        )
-
-    def sharded_state_dict(self, prefix='', sharded_offsets=(), metadata=None):
-        """Sharding along axis 1, bias not sharded"""
-        state_dict = self.state_dict(prefix='', keep_vars=True)
-        return make_sharded_tensors_for_checkpoint(
-            state_dict, prefix, {'weight': 1}, sharded_offsets
         )
 
 
