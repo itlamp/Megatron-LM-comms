@@ -55,6 +55,8 @@ FP8=${HL_FP8:-0}
 FP8_FORMAT=${HL_FP8_FORMAT:-hybrid} # hybrid or e5m2
 FP8_MARGIN=${HL_FP8_MARGIN:-0}
 FP8_AMAX_COMPUTE_ALGO=${HL_FP8_AMAX_COMPUTE_ALGO:-max} # max or most_recent
+SKIP_TRAIN=${HL_SKIP_TRAIN:-0}
+NUM_WORKERS=${HL_NUM_WORKERS:-2}
 
 if [[ -z "${MEGATRON_LM_ROOT}" ]]; then
     MEGATRON_LM_ROOT=$(realpath "$(dirname "$0")"/../../../)
@@ -342,11 +344,15 @@ CMD="${CMD} \
     --eval-interval ${EVAL_INTERVAL} \
     --eval-iters ${EVAL_ITERS} \
     --data-path ${DATA_PATH} \
-    --num-workers 2 \
+    --num-workers ${NUM_WORKERS} \
     "
 
 if [[ "${SEQ_PARALLEL}" -eq 1 ]]; then
     CMD="${CMD} --sequence-parallel"
+fi
+
+if [[ "${SKIP_TRAIN}" -eq 1 ]]; then
+    CMD="${CMD} --skip-train"
 fi
 
 if [[ "${CKP_ACT}" -eq 1 ]]; then
