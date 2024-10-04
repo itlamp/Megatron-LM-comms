@@ -1,4 +1,3 @@
-# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
 from megatron.core.fusions.fused_bias_dropout import get_bias_dropout_add

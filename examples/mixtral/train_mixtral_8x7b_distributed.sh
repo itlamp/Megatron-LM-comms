@@ -1,7 +1,5 @@
 #!/bin/bash
 
-# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
-
 # Runs Mixtral 8x7B model
 
 export CUDA_DEVICE_MAX_CONNECTIONS=1
