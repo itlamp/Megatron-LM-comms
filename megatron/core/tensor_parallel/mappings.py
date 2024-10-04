@@ -1,3 +1,4 @@
+# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
 # Copyright (c) 2022, NVIDIA CORPORATION. All rights reserved.
 
 import torch
@@ -10,6 +11,12 @@ from megatron.core.parallel_state import (
     get_tensor_model_parallel_rank,
     get_tensor_model_parallel_world_size,
 )
+from megatron.core.utils import is_lazy_mode, is_real_cuda_device_available
+
+try:
+    import habana_frameworks.torch.core as htcore
+except:
+    pass
 
 from .utils import split_tensor_along_last_dim
 
@@ -19,6 +26,8 @@ def _reduce(input_):
 
     # Bypass the function if we are using only 1 GPU.
     if get_tensor_model_parallel_world_size() == 1:
+        if not is_real_cuda_device_available() and is_lazy_mode():
+            htcore.mark_step()
         return input_
 
     # All-reduce.
@@ -368,7 +377,9 @@ class _AllGatherFromTensorParallelRegion(torch.autograd.Function):
 
     @staticmethod
     def forward(ctx, input_):
-        return _gather_along_last_dim(input_,)
+        return _gather_along_last_dim(
+            input_,
+        )
 
     @staticmethod
     def backward(ctx, grad_output):
@@ -384,7 +395,9 @@ class _ReduceScatterToTensorParallelRegion(torch.autograd.Function):
 
     @staticmethod
     def forward(ctx, input_):
-        return _reduce_scatter_along_last_dim(input_,)
+        return _reduce_scatter_along_last_dim(
+            input_,
+        )
 
     @staticmethod
     def backward(ctx, grad_output):
@@ -514,7 +527,7 @@ def all_to_all_hp2sp(input_):
 
     Args:
         input_ (torch.Tensor): The input tensor which has been distributed along the hidden dimension.
-        
+
     Returns:
         torch.Tensor: The output tensor with shape [num_tokens/TP, H].
     """
