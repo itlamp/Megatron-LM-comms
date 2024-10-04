@@ -49,6 +49,7 @@ USE_FUSED_RMSNORM=${HL_USE_FUSED_RMSNORM:-1}
 PROFILE_TYPE=${HL_PROFILE_TYPE:-} # provide either of pt, pt-full, hltv
 PROFILE_STEP_START=${HL_PROFILE_STEP_START:-3}
 PROFILE_STEP_END=${HL_PROFILE_STEP_END:-4}
+PROFILE_RANKS=${HL_PROFILE_RANKS:-"0"} # "0 1 4 7"
 REDIRECT_LOGS=${HL_REDIRECT_LOGS:-0}
 DETERMINISTIC_MODE=${HL_DETERMINISTIC_MODE:-1}
 FP8=${HL_FP8:-0}
@@ -398,6 +399,7 @@ if [[ -n "${PROFILE_TYPE}" ]]; then
     CMD="${CMD} --profile-type ${PROFILE_TYPE}"
     CMD="${CMD} --profile-step-start ${PROFILE_STEP_START}"
     CMD="${CMD} --profile-step-end ${PROFILE_STEP_END}"
+    CMD="${CMD} --profile-ranks ${PROFILE_RANKS}"
 fi
 
 if [[ "${CHECKPOINT_SAVE}" -eq 1 ]]; then

@@ -21,7 +21,6 @@ try:
         IntelTEColumnParallelLinear,
         IntelTEDotProductAttention,
         IntelTERowParallelLinear,
-        IntelTEColumnParallelLinear
     )
 except:
     pass
@@ -206,7 +205,7 @@ def _get_mlp_module_spec(
             linear_fc1 = ColumnParallelLinear
             linear_fc2 = RowParallelLinear
 
-        use_te_grouped_gemm = use_te and TEColumnParallelGroupedLinear is not None
+        use_te_grouped_gemm = use_te and HAVE_TE and TEColumnParallelGroupedLinear is not None
 
         return ModuleSpec(
             module=MoELayer,
