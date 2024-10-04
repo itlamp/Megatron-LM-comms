@@ -1198,7 +1198,7 @@ def _add_training_args(parser):
                         type=lambda x: x.lower() in ['true', '1'],
                         default=False,
                         help='Enable Fused Scaled Dot Product Attention with recompute.')
-    group.add_argument('--use-fast-softmax', default=False,
+    group.add_argument('--use-fast-softmax', default=True,
                         type=lambda x: x.lower() in ['true', '1'],
                         help='Enable fast softmax in Fused Scaled Dot Product Attention')
     group.add_argument('--disable-bias-linear', action='store_false',
