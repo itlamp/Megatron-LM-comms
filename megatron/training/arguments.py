@@ -612,6 +612,13 @@ def validate_args(args, defaults={}):
         args.masked_softmax_fusion = False
         args.no_persist_layer_norm = True
 
+        try:
+            from intel_transformer_engine.utils import is_gaudi3
+        except:
+            from habana_transformer_engine.utils import is_gaudi3
+        if args.rank == 0:
+            print(f"{is_gaudi3()=}")
+
     # Print arguments.
     _print_args("arguments", args)
 

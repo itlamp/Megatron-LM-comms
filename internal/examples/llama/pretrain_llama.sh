@@ -68,7 +68,7 @@ if [[ $((NUM_NODES*DEVICES_PER_NODE)) -ne $((DP*TP*PP)) ]]; then
     exit 1
 fi
 
-if [[ "${TRANSFORMER_IMPL}" = "local" && FP8 -eq 1 ]]; then
+if [[ "${TRANSFORMER_IMPL}" = "local" && "${FP8}" -eq 1 ]]; then
     echo "fp8 is not supported with local transformer implementation"
     exit 1
 fi
@@ -363,6 +363,9 @@ if [[ "${CKP_ACT}" -eq 1 ]]; then
     CMD="${CMD} --recompute-num-layers ${RECOMPUTE_NUM_LAYERS}"
 elif [[ "${CKP_ACT}" -eq 2 ]]; then
     CMD="${CMD} --recompute-granularity selective"
+elif [[ "${CKP_ACT}" -ne 0 ]]; then
+    echo "incorrect HL_CKP_ACT=${CKP_ACT} is set"
+    exit 1
 fi
 
 if [[ "${USE_DISTRIBUTED_OPTIMIZER}" -eq 1 ]]; then
@@ -374,7 +377,7 @@ if [[ "${DETERMINISTIC_MODE}" -eq 1 ]]; then
 fi
 
 # fp8 args
-if [[ "${TRANSFORMER_IMPL}" = "transformer_engine" && FP8 -eq 1 ]]; then
+if [[ "${TRANSFORMER_IMPL}" = "transformer_engine" && "${FP8}" -eq 1 ]]; then
 
     FP8_MEASURE_INTERVAL=${HL_FP8_MEASURE_INTERVAL:-$(( GLOBAL_BATCH_SIZE / MICRO_BATCH_SIZE / DP ))}
     FP8_AMAX_HISTORY_LEN=${HL_FP8_AMAX_HISTORY_LEN:-$(( GLOBAL_BATCH_SIZE / MICRO_BATCH_SIZE / DP ))}
