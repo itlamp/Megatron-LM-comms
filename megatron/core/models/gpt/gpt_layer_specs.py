@@ -20,6 +20,7 @@ try:
     from megatron.core.transformer.custom_layers.intel_transformer_engine import (
         IntelTEColumnParallelLinear,
         IntelTEDotProductAttention,
+        IntelTENorm,
         IntelTERowParallelLinear,
     )
 except:
@@ -60,17 +61,11 @@ def get_gpt_layer_with_transformer_engine_spec(
     num_experts: int = None,
     moe_grouped_gemm: bool = False,
     qk_layernorm: bool = False,
-    normalization_type: str = 'LayerNorm',
     enable_fsdpa: bool = False,
 ) -> ModuleSpec:
     mlp = _get_mlp_module_spec(
         use_te=True, num_experts=num_experts, moe_grouped_gemm=moe_grouped_gemm
     )
-
-    if normalization_type not in ('LayerNorm', 'RMSNorm'):
-        raise Exception(
-            f'Only LayerNorm and RMSNorm are currently supported, configured {normalization_type}'
-        )
 
     use_intel_te = not is_real_cuda_device_available()
     if use_intel_te:
@@ -78,20 +73,20 @@ def get_gpt_layer_with_transformer_engine_spec(
             from intel_transformer_engine.utils import is_gaudi3
         except:
             from habana_transformer_engine.utils import is_gaudi3
-        normalization_class = LNImpl if normalization_type == 'LayerNorm' else RMSNorm
         if is_gaudi3() and enable_fsdpa:
             core_attention_class = IntelTEDotProductAttention
         elif enable_fsdpa:
             core_attention_class = FusedDotProductAttention
         else:
             core_attention_class = DotProductAttention
-        linear_qkv = IntelTEColumnParallelLinear
         linear_proj = IntelTERowParallelLinear
+        linear_qkv = IntelTEColumnParallelLinear
+        normalization_class = IntelTENorm
     else:
-        normalization_class = TENorm
         core_attention_class = TEDotProductAttention
-        linear_qkv = TELayerNormColumnParallelLinear
         linear_proj = TERowParallelLinear
+        linear_qkv = TELayerNormColumnParallelLinear
+        normalization_class = TENorm
     return ModuleSpec(
         module=TransformerLayer,
         submodules=TransformerLayerSubmodules(
@@ -110,9 +105,7 @@ def get_gpt_layer_with_transformer_engine_spec(
                 ),
             ),
             self_attn_bda=get_bias_dropout_add,
-            pre_mlp_layernorm=(
-                normalization_class if use_intel_te else TENorm if num_experts else IdentityOp
-            ),
+            pre_mlp_layernorm=normalization_class if use_intel_te or num_experts else IdentityOp,
             mlp=mlp,
             mlp_bda=get_bias_dropout_add,
         ),
