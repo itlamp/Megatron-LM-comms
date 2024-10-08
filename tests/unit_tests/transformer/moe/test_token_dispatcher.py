@@ -1,3 +1,4 @@
+# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company
 # Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 
 import pytest
@@ -10,6 +11,7 @@ from megatron.core.transformer.moe.moe_utils import permute, unpermute
 from megatron.core.transformer.transformer_config import TransformerConfig
 from megatron.training.initialize import _set_random_seed
 from tests.unit_tests.test_utilities import Utils
+from megatron.core.utils import is_real_cuda_device_available
 
 
 class MoEModelTestContainer:
@@ -257,7 +259,7 @@ class TestAllgatherDispatcher:
             moe_token_dispatcher_type="allgather",
             sequence_parallel=True,
             moe_extended_tp=True,
-            moe_grouped_gemm=True,
+            moe_grouped_gemm=True if is_real_cuda_device_available() else False,
             use_cpu_initialization=False,
         )
         moe_layer = container.moe_layer

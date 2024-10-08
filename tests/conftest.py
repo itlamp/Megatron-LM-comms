@@ -133,8 +133,7 @@ unit_tests_to_deselect = {
         'tests/unit_tests/transformer/moe/test_grouped_mlp.py::TestParallelGroupedMLP::test_gradient_with_no_tokens_allocated',
         'tests/unit_tests/transformer/moe/test_grouped_mlp.py::TestTEGroupedMLP::test_constructor',
         'tests/unit_tests/transformer/moe/test_grouped_mlp.py::TestTEGroupedMLP::test_gpu_forward_backward',
-        'tests/unit_tests/transformer/moe/test_grouped_mlp.py::TestTEGroupedMLP::test_gpu_forward_backward_with_no_tokens_allocated',
-        'tests/unit_tests/transformer/moe/test_token_dispatcher.py::TestAllgatherDispatcher::test_extended_tp_forward_backward'
+        'tests/unit_tests/transformer/moe/test_grouped_mlp.py::TestTEGroupedMLP::test_gpu_forward_backward_with_no_tokens_allocated'
     ],
 }
 
