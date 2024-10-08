@@ -42,6 +42,7 @@ LR_WARMUP_ITERS=${HL_LR_WARMUP_ITERS:-2000}
 MOE_EXPERT_CAPACITY_FACTOR=${HL_MOE_EXPERT_CAPACITY_FACTOR:-}
 MOE_TOKEN_DROP_POLICY=${HL_MOE_TOKEN_DROP_POLICY:-probs}  # either probs or position
 MOE_PAD_EXPERT_INPUT_TO_CAPACITY=${HL_MOE_PAD_EXPERT_INPUT_TO_CAPACITY:-0}
+MOE_TOPK=${HL_MOE_TOPK:-2}
 
 USE_LAZY_MODE=${HL_USE_LAZY_MODE:-1}
 USE_FUSED_SDPA=${HL_USE_FUSED_SDPA:-1}
@@ -304,7 +305,7 @@ CMD="${CMD} \
 # MoE arguments
 
 CMD="${CMD} --num-experts ${MOE_NUM_EXPERTS}"
-CMD="${CMD} --moe-router-topk 2"
+CMD="${CMD} --moe-router-topk ${MOE_TOPK}"
 CMD="${CMD} --moe-router-load-balancing-type aux_loss"
 CMD="${CMD} --moe-aux-loss-coeff 2e-2"
 CMD="${CMD} --moe-token-dispatcher-type ${TOKEN_DISPATCHER_TYPE}"
