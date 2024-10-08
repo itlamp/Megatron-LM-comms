@@ -6,6 +6,7 @@ common:
   config:
     testCommand: run_habana_megatron_lm_linters
     saveToFileBeatMount: true
+    checkoutDepth: 0
   dependencies:
   envVars:
     WORKSPACE: "${PWD}"
