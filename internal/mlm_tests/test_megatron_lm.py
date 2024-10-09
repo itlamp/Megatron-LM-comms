@@ -178,7 +178,10 @@ def test_copyright_header(file_path: Union[str, Path], current_year: str, upstre
     ):
         return True
 
-    if upstream_last_commit:
+    # Convert to Path object for easier handling
+    path = Path(file_path)
+
+    if upstream_last_commit and path.suffix.lower() in [".py", ".sh"]:
         mlm_root_dir = os.path.join(os.path.dirname(__file__),
                                     os.path.pardir, os.path.pardir)
         relative_file_path = os.path.relpath(os.path.join(os.path.dirname(__file__),
@@ -190,9 +193,6 @@ def test_copyright_header(file_path: Union[str, Path], current_year: str, upstre
         subprocess.check_output(f"cd -", shell=True, encoding="ascii")
         if not out:
             return True
-
-    # Convert to Path object for easier handling
-    path = Path(file_path)
 
     # Validate if it's a Python or bash script file
     if path.suffix.lower() in [".py", ".sh"]:
