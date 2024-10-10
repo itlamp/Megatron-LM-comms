@@ -24,8 +24,8 @@ TOKENIZER_MODEL=${HL_TOKENIZER_MODEL:-}
 
 NUM_NODES=${HL_NUM_NODES:-1}
 DEVICES_PER_NODE=${HL_DEVICES_PER_NODE:-8}
-DP=${HL_DP:-2}
-TP=${HL_TP:-4}
+DP=${HL_DP:-1}
+TP=${HL_TP:-8}
 PP=${HL_PP:-1}
 MOE_EP=${HL_MOE_EP:-}
 SEQ_PARALLEL=${HL_SEQ_PARALLEL:-0}
@@ -48,11 +48,12 @@ USE_LAZY_MODE=${HL_USE_LAZY_MODE:-1}
 USE_FUSED_SDPA=${HL_USE_FUSED_SDPA:-1}
 USE_FUSED_SDPA_WITH_RECOMPUTE=${HL_USE_FUSED_SDPA_WITH_RECOMPUTE:-0}
 USE_FUSED_RMSNORM=${HL_USE_FUSED_RMSNORM:-1}
+USE_FAST_SOFTMAX=${HL_USE_FAST_SOFTMAX:-0}
 
 CKP_ACT=${HL_CKP_ACT:-0}
 RECOMPUTE_NUM_LAYERS=${HL_RECOMPUTE_NUM_LAYERS:-1}
 
-CHECKPOINT_SAVE=${HL_SAVE:-1}
+CHECKPOINT_SAVE=${HL_SAVE:-0}
 SAVE_INTERVAL=${HL_SAVE_INTERVAL:-2000}
 USE_DIST_CKPT=${HL_USE_DIST_CKPT:-0}
 DIST_CKPT_FORMAT=${HL_DIST_CKPT_FORMAT:-torch_dist}
@@ -75,6 +76,8 @@ FP8=${HL_FP8:-0}
 FP8_FORMAT=${HL_FP8_FORMAT:-hybrid} # hybrid or e5m2
 FP8_MARGIN=${HL_FP8_MARGIN:-0}
 FP8_AMAX_COMPUTE_ALGO=${HL_FP8_AMAX_COMPUTE_ALGO:-max} # max or most_recent
+
+NUM_WORKERS=${HL_NUM_WORKERS:-0}
 
 # Following configuration are dependant on specific model definitions, but can
 # be overridden for debug purposes
@@ -296,6 +299,8 @@ CMD="${CMD} \
     --log-validation-ppl-to-tensorboard \
     --log-batch-size-to-tensorboard \
     --log-timers-to-tensorboard \
+    --num-workers ${NUM_WORKERS} \
+    --use-fast-softmax ${USE_FAST_SOFTMAX} \
     "
 
 # -------------
