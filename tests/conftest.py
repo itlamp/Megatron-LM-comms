@@ -110,15 +110,6 @@ unit_tests_to_deselect = {
         'tests/unit_tests/transformer/moe/test_a2a_token_dispatcher.py::TestAlltoAllDispatcher::test_capacity_padding_forward_backward[4-2]',
         'tests/unit_tests/transformer/moe/test_a2a_token_dispatcher.py::TestAlltoAllDispatcher::test_capacity_padding_forward_backward[1-1]',
     ],
-    'https://jira.habana-labs.com/browse/SW-202751': [
-        'tests/unit_tests/transformer/test_transformer_layer.py::TestParallelTransformerLayer::test_sharded_state_dict[tp_pp0-tp-dp-pp]',
-        'tests/unit_tests/transformer/test_transformer_layer.py::TestParallelTransformerLayer::test_sharded_state_dict[tp_pp1-tp-pp-dp]',
-        'tests/unit_tests/transformer/test_transformer_layer.py::TestParallelTransformerLayer::test_sharded_state_dict[tp_pp1-tp-dp-pp]',
-        'tests/unit_tests/transformer/test_transformer_layer.py::TestParallelTransformerLayer::test_sharded_state_dict[tp_pp2-tp-pp-dp]',
-        'tests/unit_tests/transformer/test_transformer_layer.py::TestParallelTransformerLayer::test_sharded_state_dict[tp_pp2-tp-dp-pp]',
-        'tests/unit_tests/transformer/test_transformer_layer.py::TestParallelTransformerLayer::test_sharded_state_dict[tp_pp3-tp-pp-dp]',
-        'tests/unit_tests/transformer/test_transformer_layer.py::TestParallelTransformerLayer::test_sharded_state_dict[tp_pp3-tp-dp-pp]',
-    ],
     'https://jira.habana-labs.com/browse/SW-202752': [
         'tests/unit_tests/transformer/test_retro_attention.py::TestRetroAttention::test_constructor',
         'tests/unit_tests/transformer/test_retro_attention.py::TestRetroAttention::test_gpu_forward',
