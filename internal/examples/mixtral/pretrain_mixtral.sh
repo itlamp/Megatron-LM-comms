@@ -327,6 +327,8 @@ if [ $CKP_ACT -eq 1 ]; then
     CMD="${CMD} --recompute-num-layers ${RECOMPUTE_NUM_LAYERS}"
 elif [ $CKP_ACT -eq 2 ]; then
     CMD="${CMD} --recompute-granularity selective"
+elif [ $CKP_ACT -eq 3 ]; then
+    CMD="${CMD} --moe-layer-recompute"
 fi
 
 if [ ! -z "$KILL_SWITCH_FILE" ]; then
