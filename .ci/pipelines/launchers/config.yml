@@ -3,14 +3,22 @@ launchers:
   silentMode: false
   gerritTriggerMap:
   - repository: Megatron-LM-fork
+    regex:
+    - '^(?!.*README\.md)(?!.*tests/).*'
 - testToLaunch: Megatron_LM_fork/Tests/Test_Megatron_LM_fork_cpu_test_linters
   silentMode: false
   gerritTriggerMap:
   - repository: Megatron-LM-fork
+    regex:
+    - '^(?!.*README\.md).*'
 - testToLaunch: Megatron_LM_fork/Tests/Test_Megatron_LM_fork_gaudi2_asic_8cards_unit_tests_hpu
   gerritTriggerMap:
   - repository: Megatron-LM-fork
+    regex:
+    - '^(?!.*README\.md).*'
 - testToLaunch: Megatron_LM_fork/Tests/Test_Megatron_LM_fork_gpu_tests_gpu_ci
   silentMode: false
   gerritTriggerMap:
   - repository: Megatron-LM-fork
+    regex:
+    - '^(?!.*README\.md).*'
