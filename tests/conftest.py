@@ -46,7 +46,6 @@ unit_tests_to_deselect = {
         'tests/unit_tests/models/test_gpt_model.py::TestGPTModel::test_constructor',
         'tests/unit_tests/models/test_multimodal_projector.py::TestMultimodalProjector::test_constructor',
         'tests/unit_tests/inference/text_generation_controllers/test_simple_text_generation_controller.py::TestTextGenerationController::test_generate_all_output_tokens_static_batch',
-        'tests/unit_tests/test_utils.py::test_check_param_hashes_across_dp_replicas',
         'tests/unit_tests/test_utils.py::test_straggler_detector',
         'tests/unit_tests/transformer/test_spec_customization.py::TestSpecCustomization::test_transformer_block_custom',
     ],
