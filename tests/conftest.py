@@ -88,8 +88,6 @@ unit_tests_to_deselect = {
         'tests/unit_tests/transformer/moe/test_a2a_token_dispatcher.py::TestAlltoAllDispatcher::test_capacity_padding_forward_backward[1-1]',
     ],
     'https://jira.habana-labs.com/browse/SW-202752': [
-        'tests/unit_tests/transformer/test_retro_attention.py::TestRetroAttention::test_constructor',
-        'tests/unit_tests/transformer/test_retro_attention.py::TestRetroAttention::test_gpu_forward',
         'tests/unit_tests/transformer/test_spec_customization.py::TestSpecCustomization::test_sliding_window_attention',
     ],
     'https://jira.habana-labs.com/browse/SW-202755': [
