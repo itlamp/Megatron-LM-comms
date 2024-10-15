@@ -6,6 +6,7 @@ Before you get started, make sure to review the [Supported Configuration](#suppo
 ## Table of Contents
 * [Megatron Overview](#megatron-overview)
 * [Setup](#setup)
+* [Supported Recipes](#supported-recipes)
 * [Supported Configuration](#supported-configuration)
 * [Changelog](#changelog)
 * [Known Issues](#known-issues)
@@ -75,6 +76,12 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
   ```
 
 
+# Supported Recipes
+| Recipe                                                                     | Mode        |
+| -------------------------------------------------------------------------- | ----------- |
+| [LLaMA 2](examples/llama/README.md)                                        | Pretraining |
+
+
 # Supported Configuration
 | Validated on  | Intel Gaudi software Version | PyTorch Version | Mode     |
 |---------------|------------------------------|-----------------|----------|
@@ -96,4 +103,4 @@ Major changes done to the original code from [NVIDIA/Megatron-LM](https://github
 
 
 # Known Issues
-* Only models mentioned in this README are supported and verified.
+* Only recipes mentioned in this README are supported and verified.

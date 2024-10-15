@@ -13,7 +13,7 @@ fi
 #Install Megatron-LM
 export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
 echo "Installing megatron-LM requirements..."
-$PYTHON -m pip install -r $MEGATRON_LM_ROOT/internal/examples/llama/requirements_preprocess.txt
+$PYTHON -m pip install -r $MEGATRON_LM_ROOT/examples/llama/requirements_preprocess.txt
 # Step 0: Clone the repository and modify the oscar-to-jsonl.py script
 echo "Cloning the bigscience repository..."
 cd $dir && git clone https://github.com/bigscience-workshop/bigscience.git
