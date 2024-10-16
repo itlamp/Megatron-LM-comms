@@ -54,5 +54,7 @@ testsMap:
         filter: -t llama-mlm -x $WORK_ROOT/pt_gaudi2_smoke_perf_mlm -m smoke_perf_mlm --mode ci -p $HABANA_SOFTWARE_STACK/pytorch-training-tests/tests/aurora -k mlm-ci-llm2-7B-ACT2
       Run llama2 smoke test - LLama 2-13B-ACT-0:
         filter: -t llama-mlm -x $WORK_ROOT/pt_gaudi2_smoke_perf_mlm -m smoke_perf_mlm --mode ci -p $HABANA_SOFTWARE_STACK/pytorch-training-tests/tests/aurora -k mlm-ci-llm2-13B-ACT0
-      Run llama2 smoke test - LLama 1-13B-ACT-1 :
+      Run llama2 smoke test - LLama 1-13B-ACT-1:
         filter: -t llama-mlm -x $WORK_ROOT/pt_gaudi2_smoke_perf_mlm -m smoke_perf_mlm --mode ci -p $HABANA_SOFTWARE_STACK/pytorch-training-tests/tests/aurora -k mlm-ci-llm1-13B-ACT1
+      Run llama3 smoke test - LLama 3.1-8B-ACT-2:
+        filter: -t llama-mlm -x $WORK_ROOT/pt_gaudi2_smoke_perf_mlm -m smoke_perf_mlm --mode ci -p $HABANA_SOFTWARE_STACK/pytorch-training-tests/tests/aurora -k mlm-ci-llam3-8B-ACT2
