@@ -43,6 +43,7 @@ MOE_EXPERT_CAPACITY_FACTOR=${HL_MOE_EXPERT_CAPACITY_FACTOR:-}
 MOE_TOKEN_DROP_POLICY=${HL_MOE_TOKEN_DROP_POLICY:-probs}  # either probs or position
 MOE_PAD_EXPERT_INPUT_TO_CAPACITY=${HL_MOE_PAD_EXPERT_INPUT_TO_CAPACITY:-0}
 MOE_TOPK=${HL_MOE_TOPK:-2}
+MOE_ZLOSS_COEFF=${HL_MOE_ZLOSS_COEFF:-}
 
 USE_LAZY_MODE=${HL_USE_LAZY_MODE:-1}
 USE_FUSED_SDPA=${HL_USE_FUSED_SDPA:-1}
@@ -317,6 +318,9 @@ if [ ! -z "$MOE_EXPERT_CAPACITY_FACTOR" ]; then
 fi
 if [ $MOE_PAD_EXPERT_INPUT_TO_CAPACITY -eq 1 ]; then
     CMD="${CMD} --moe-pad-expert-input-to-capacity"
+fi
+if [ -n "$MOE_ZLOSS_COEFF" ]; then
+    CMD="${CMD} --moe-z-loss-coeff ${MOE_ZLOSS_COEFF}"
 fi
 
 # -------------------
