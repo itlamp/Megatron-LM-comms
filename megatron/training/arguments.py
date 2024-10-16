@@ -20,7 +20,7 @@ from megatron.core.models.retro.utils import (
 )
 from megatron.core.transformer import TransformerConfig
 from megatron.training.activations import squared_relu
-from megatron.core.utils import is_real_cuda_device_available
+from megatron.core.utils import is_real_cuda_device_available, is_lazy_mode
 
 
 def parse_args(extra_args_provider=None, ignore_unknown_args=False):
@@ -546,6 +546,8 @@ def validate_args(args, defaults={}):
         args.num_experts = None
     if args.num_experts is not None:
         assert args.spec is None, "Model Spec must be None when using MoEs"
+    if args.num_experts is not None and not is_real_cuda_device_available() and is_lazy_mode():
+        assert args.num_experts < torch.iinfo(torch.int32).max, "num_experts must be less than int32 max for lazy mode"
 
     # Context parallel
     if args.context_parallel_size > 1:

@@ -1,3 +1,4 @@
+# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
 from abc import abstractmethod
@@ -9,6 +10,7 @@ from megatron.core import parallel_state, tensor_parallel
 from megatron.core.tensor_parallel.mappings import _gather_along_first_dim_expert_parallel
 from megatron.core.transformer.moe.moe_utils import moe_gather, moe_scatter, permute, unpermute
 from megatron.core.transformer.transformer_config import TransformerConfig
+from megatron.core.utils import is_real_cuda_device_available
 
 
 class MoETokenDispatcher:
@@ -368,6 +370,13 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
             torch.Tensor: Tensor containing the number of tokens assigned to local expert.
         """
         num_local_tokens_per_expert = torch.bincount(indices.view(-1), minlength=self.num_experts)
+        drop_without_pad = self.config.moe_expert_capacity_factor is not None and not self.drop_and_pad
+        if not is_real_cuda_device_available() and drop_without_pad:
+            # Dropped tokens are masked-out at core/transformer/moe/moe_layer.py:topk_softmax_with_capacity.
+            # Mask value equals num_experts (max(expert_ids) + 1), so we need to drop the last position from
+            # num_local_tokens_per_expert tensor, as it contains the sum of masked-out tokens, which
+            # is not needed for further calculations.
+            num_local_tokens_per_expert = num_local_tokens_per_expert[: self.num_experts]
         # num_local_tokens_per_expert: [num_experts]
 
         ep_size = self.config.expert_model_parallel_size

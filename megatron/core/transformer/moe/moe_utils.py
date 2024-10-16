@@ -7,6 +7,7 @@ import torch
 
 from megatron.core import parallel_state
 from megatron.core.aux_loss import aux_losses_tracker_save, aux_losses_tracker_track_metrics
+from megatron.core.utils import is_real_cuda_device_available
 
 
 def switch_load_balancing_loss_func(
@@ -316,8 +317,9 @@ def topk_softmax_with_capacity(
             drop_mask = torch.logical_not(final_mask)
             exceed_mask = torch.gather(drop_mask, 1, top_indices)
             final_probs = probs * torch.logical_not(exceed_mask)
+            mask_value = num_experts if not is_real_cuda_device_available() else torch.iinfo(torch.long).max
             final_indices = top_indices.clone().masked_fill_(
-                exceed_mask, torch.iinfo(torch.long).max
+                exceed_mask, mask_value
             )
             tokens_per_expert_before_capacity = topk_mask.sum(dim=0)
         return final_probs, final_indices, tokens_per_expert_before_capacity
