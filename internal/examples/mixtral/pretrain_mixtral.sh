@@ -32,6 +32,7 @@ SEQ_PARALLEL=${HL_SEQ_PARALLEL:-0}
 TOKEN_DISPATCHER_TYPE=${HL_TOKEN_DISPATCHER_TYPE:-alltoall}
 HOSTSFILE=${HL_HOSTSFILE:-}
 KILL_SWITCH_FILE=${HL_KILL_SWITCH:-}
+DIST_OPTIMIZER=${HL_DIST_OPTIMIZER:-0}
 
 MIXTRAL_MODEL=${HL_MIXTRAL_MODEL:-8x7b}
 MICRO_BATCH=${HL_MICRO_BATCH:-1}
@@ -338,6 +339,10 @@ elif [ $CKP_ACT -eq 2 ]; then
     CMD="${CMD} --recompute-granularity selective"
 elif [ $CKP_ACT -eq 3 ]; then
     CMD="${CMD} --moe-layer-recompute"
+fi
+
+if [ $DIST_OPTIMIZER -eq 1 ]; then
+    CMD="${CMD} --use-distributed-optimizer"
 fi
 
 if [ ! -z "$KILL_SWITCH_FILE" ]; then
