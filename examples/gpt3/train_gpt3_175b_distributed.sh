@@ -25,6 +25,9 @@ TRAIN_ITERS=${HL_TRAIN_ITERS:-500000}
 DATA_TYPE=${HL_DATA_TYPE:-fp16}
 LOG_INTERVAL=${HL_LOG_INTERVAL:-100}
 EXIT_INTERVAL=${HL_EXIT_INTERVAL:-0}
+EVAL_INTERVAL=${HL_EVAL_INTERVAL:-1000}
+EVAL_ITERS=${HL_EVAL_ITERS:-10}
+GBS=${HL_GBS:-1536}
 TP=${HL_TP:-8}
 PP=${HL_PP:-16}
 
@@ -47,7 +50,7 @@ GPT_MODEL_ARGS=(
 # or an error is reported. So here we delete it.
 TRAINING_ARGS=(
     --micro-batch-size 1 
-    --global-batch-size 1536 
+    --global-batch-size ${GBS}
     --train-iters ${TRAIN_ITERS} 
     --weight-decay 0.1 
     --adam-beta1 0.9 
@@ -78,11 +81,11 @@ DATA_ARGS=(
 EVAL_AND_LOGGING_ARGS=(
     --log-interval ${LOG_INTERVAL}
     --save-interval 10000 
-    --eval-interval 1000 
+    --eval-interval ${EVAL_INTERVAL}
     --exit-interval ${EXIT_INTERVAL}
     --save $CHECKPOINT_PATH 
     --load $CHECKPOINT_PATH 
-    --eval-iters 10
+    --eval-iters ${EVAL_ITERS}
     --tensorboard-dir $TENSORBOARD_LOGS_PATH 
 )
 
