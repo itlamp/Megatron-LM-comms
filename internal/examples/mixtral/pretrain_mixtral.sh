@@ -75,6 +75,7 @@ PROFILE_STEP_START=${HL_PROFILE_STEP_START:-3}
 PROFILE_STEP_END=${HL_PROFILE_STEP_END:-4}
 
 FP8=${HL_FP8:-0}
+TRANSFORMER_IMPL=${HL_TRANSFORMER_IMPL:-transformer_engine}
 FP8_FORMAT=${HL_FP8_FORMAT:-hybrid} # hybrid or e5m2
 FP8_MARGIN=${HL_FP8_MARGIN:-0}
 FP8_AMAX_COMPUTE_ALGO=${HL_FP8_AMAX_COMPUTE_ALGO:-max} # max or most_recent
@@ -392,8 +393,7 @@ if [ ! -z "$CACHE_PATH" ]; then
 fi
 
 # fp8 args
-if [[ "${TRANSFORMER_IMPL}" = "transformer_engine" && FP8 -eq 1 ]]; then
-
+if [[ "${TRANSFORMER_IMPL}" == "transformer_engine" && $FP8 -eq 1 ]]; then
     FP8_MEASURE_INTERVAL=${HL_FP8_MEASURE_INTERVAL:-$(( GLOBAL_BATCH / MICRO_BATCH / DP ))}
     FP8_AMAX_HISTORY_LEN=${HL_FP8_AMAX_HISTORY_LEN:-$(( GLOBAL_BATCH / MICRO_BATCH / DP ))}
 
@@ -402,6 +402,7 @@ if [[ "${TRANSFORMER_IMPL}" = "transformer_engine" && FP8 -eq 1 ]]; then
     CMD="${CMD} --fp8-amax-compute-algo ${FP8_AMAX_COMPUTE_ALGO}"
     CMD="${CMD} --fp8-amax-history-len ${FP8_AMAX_HISTORY_LEN}"
     CMD="${CMD} --fp8-format ${FP8_FORMAT}"
+    CMD="${CMD} --transformer-impl ${TRANSFORMER_IMPL}"
 
     if [[ "${HL_FP8_AMAX_REDUCE}" -eq 1 ]]; then
         CMD="${CMD} --fp8-amax-reduce"
