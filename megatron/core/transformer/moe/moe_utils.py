@@ -2,11 +2,17 @@
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
 import math
+from typing import OrderedDict, Union
 
 import torch
 
 from megatron.core import parallel_state
 from megatron.core.aux_loss import aux_losses_tracker_save, aux_losses_tracker_track_metrics
+from megatron.core.parallel_state import (
+    get_expert_model_parallel_group,
+    get_tensor_and_expert_parallel_group,
+)
+from megatron.core.transformer.moe.capacity_bins import CapacityBins, optimize_bins
 from megatron.core.utils import is_real_cuda_device_available
 
 
@@ -247,6 +253,7 @@ def topk_softmax_with_capacity(
     pad_to_capacity: bool = False,
     drop_policy: str = "probs",
     use_pre_softmax: bool = False,
+    capacity_bins: Union[CapacityBins, None] = None,
 ):
     """Apply capacity and padding to the top-k selection.
     Args:
@@ -263,8 +270,13 @@ def topk_softmax_with_capacity(
         (2) If there's token padding, the shape of probs and indices is [num_expert, capacity], indicating the tokens selected for each expert.
     """
     assert logits.dim() == 2, f"Expected 2D logits [num_tokens, num_experts], got {logits.dim()}."
-    num_tokens = logits.shape[0]
-    num_experts = logits.shape[1]
+
+    assert (
+        capacity_bins is None or capacity_factor is None
+    ), f"Capacity bins can't be used with capacity factor, set one to None, got {capacity_bins} and {capacity_factor}"
+
+    num_tokens, num_experts = logits.shape
+
     if use_pre_softmax:
         # Pre softmax
         scores = torch.softmax(logits, dim=-1, dtype=torch.float32).type_as(logits)
@@ -277,30 +289,46 @@ def topk_softmax_with_capacity(
         scores, top_indices = torch.topk(logits, k=topk, dim=1)
         probs = torch.softmax(scores, dim=-1, dtype=torch.float32).type_as(logits)
 
-    if capacity_factor is None:
+    if capacity_factor is None and capacity_bins is None:  # keep all tokens
         # TopK without capacity
         tokens_per_expert = torch.bincount(top_indices.view(-1), minlength=num_experts)
         return probs, top_indices, tokens_per_expert
+
     else:
-        # TopK with capacity
-        expert_capacity = get_capacity(
-            num_tokens=num_tokens * topk,
-            num_experts=num_experts,
-            capacity_factor=capacity_factor,
-        )
-        # TopK selection, Maskout unused experts
+        # TopK selection, maskout unused experts
         topk_masked_gates = torch.zeros_like(logits).scatter(1, top_indices, probs)
         topk_mask = torch.zeros_like(logits).scatter(1, top_indices, 1)
+        tokens_per_expert_before_capacity = topk_mask.sum(dim=0)
+
+        if capacity_bins is None:
+            # TopK with capacity factor
+            expert_capacity = get_capacity(
+                num_tokens=num_tokens * topk,
+                num_experts=num_experts,
+                capacity_factor=capacity_factor,
+            )
+        else:
+            # TopK with capacity bins
+            expert_capacity = capacity_bins.get_binned_capacity(
+                gate_output=logits, capacity=torch.max(tokens_per_expert_before_capacity)
+            )
+
+            # sync max in ep-tp group
+            ep_tp_group = get_tensor_and_expert_parallel_group()
+            ep_group = get_expert_model_parallel_group()
+            group = ep_tp_group if ep_tp_group is not None else ep_group
+            torch.distributed.all_reduce(
+                expert_capacity, op=torch.distributed.ReduceOp.MAX, group=group
+            )
 
         # Maskout exceeded tokens
+        # If "probs", the tokens with the lowest probabilities will be dropped. If "position", tokens at the end of each batch will be dropped.
         if drop_policy == "probs":
             capacity_probs, capacity_indices = torch.topk(
                 topk_masked_gates, k=expert_capacity, dim=0, sorted=False
             )
-            capacity_mask = torch.zeros_like(logits).scatter(0, capacity_indices, 1)
         elif drop_policy == "position":
             _, capacity_indices = torch.topk(topk_mask, k=expert_capacity, dim=0, sorted=False)
-            capacity_mask = torch.zeros_like(logits).scatter(0, capacity_indices, 1)
             capacity_probs = torch.gather(topk_masked_gates, 0, capacity_indices)
         else:
             raise ValueError(f"Invalid drop_policy: {drop_policy}")
@@ -310,18 +338,19 @@ def topk_softmax_with_capacity(
                 capacity_probs.T.contiguous(),
                 capacity_indices.T.contiguous(),
             )
-            tokens_per_expert_before_capacity = topk_mask.sum(dim=0)
+
         else:
             # Get exceed mask and maskout exceeded probs and indices
+            capacity_mask = torch.zeros_like(logits).scatter(0, capacity_indices, 1)
             final_mask = torch.logical_and(topk_mask, capacity_mask)
             drop_mask = torch.logical_not(final_mask)
             exceed_mask = torch.gather(drop_mask, 1, top_indices)
             final_probs = probs * torch.logical_not(exceed_mask)
-            mask_value = num_experts if not is_real_cuda_device_available() else torch.iinfo(torch.long).max
-            final_indices = top_indices.clone().masked_fill_(
-                exceed_mask, mask_value
+            mask_value = (
+                num_experts if not is_real_cuda_device_available() else torch.iinfo(torch.long).max
             )
-            tokens_per_expert_before_capacity = topk_mask.sum(dim=0)
+            final_indices = top_indices.clone().masked_fill_(exceed_mask, mask_value)
+
         return final_probs, final_indices, tokens_per_expert_before_capacity
 
 
@@ -350,8 +379,16 @@ def track_moe_metrics(
     loss_scale, iteration, writer, wandb_writer=None, total_loss_dict=None, per_layer_logging=False
 ):
     tracker = parallel_state.get_moe_layer_wise_logging_tracker()
-    aux_losses_tracker_track_metrics(tracker, loss_scale, iteration, writer, wandb_writer, total_loss_dict,
-                                     per_layer_logging, per_layer_prefix='moe/')
+    aux_losses_tracker_track_metrics(
+        tracker,
+        loss_scale,
+        iteration,
+        writer,
+        wandb_writer,
+        total_loss_dict,
+        per_layer_logging,
+        per_layer_prefix='moe/',
+    )
 
 
 class moe_gather(torch.autograd.Function):
@@ -393,3 +430,93 @@ class moe_scatter(torch.autograd.Function):
         map_ = ctx.map
         grad_input = torch.gather(grad_output, 0, map_)
         return grad_input, None, None, None
+
+
+def optimize_moe_capacity(
+    global_rank,
+    gate_modules,
+    num_experts,
+    step,
+    max_grouped_experts: int = 4,
+):
+    """Optimize MoE gate capacity bins
+
+    If MoE is using capacity bins, optimize the bins based on running stats.
+    In order to reduce the number of compilation recipes, we optimize a set
+    of grouped gates together.
+    The grouped gates must have same number of experts.
+    """
+    # find all gates with capacity factor
+    gate_with_capacity_bins_idx = [
+        i for i, gate in enumerate(gate_modules) if gate.has_capacity_bins()
+    ]
+    if len(gate_with_capacity_bins_idx) == 0:
+        return
+
+    # handle only gates have capacity bins usage statistics
+    gate_capacity_bin_stats = OrderedDict()
+    for i in gate_with_capacity_bins_idx:
+        gate = gate_modules[i]
+        if hasattr(gate, 'get_stats'):
+            stats = gate.get_stats(incremental=False)
+            if stats is not None and 'capacity_bins' in stats:
+                gate_capacity_bin_stats[i] = stats['capacity_bins']
+    if len(gate_capacity_bin_stats) == 0:
+        return
+
+    del gate_with_capacity_bins_idx  # removing the list because it is out of date
+
+    # divide gates into groups up to max_grouped_experts or until different num_experts encountered
+    gate_groups = []
+    first_gate_idx = list(gate_capacity_bin_stats.keys())[0]
+    current_group = [first_gate_idx]
+    current_group_n_experts = num_experts[first_gate_idx]
+    for i in list(gate_capacity_bin_stats.keys())[1:]:
+        if num_experts[i] == current_group_n_experts and len(current_group) < max_grouped_experts:
+            current_group.append(i)
+        else:
+            gate_groups.append(current_group)
+            current_group = [i]
+            current_group_n_experts = num_experts[i]
+    gate_groups.append(current_group)
+
+    # print new optimized groups for each pipeline stage (no sharing across pp stages)
+    dp_rank = torch.distributed.get_rank(group=parallel_state.get_data_parallel_group())
+    tp_rank = parallel_state.get_tensor_model_parallel_rank()
+    log_ranks = [global_rank] if dp_rank == 0 and tp_rank == 0 else []
+
+    # for each group, (1) accumulate stats (2) calculate optimized capacity and (3) reconfigure bins
+    for gate_group in gate_groups:
+        group_stats = []
+        for i in gate_group:
+            group_stats.append(gate_capacity_bin_stats[i])
+
+        # sanity - verify all gates in groups have same bins edges
+        bins_edges = [stats['edges'] for stats in group_stats]
+        same_edges = all(torch.equal(bins_edges[0], tensor) for tensor in bins_edges[1:])
+        assert (
+            same_edges
+        ), f'Got different capacity bin edges for group={gate_group} edges={bins_edges}'
+
+        # accumulate usage
+        stacked_usage = torch.stack([stats['usage'] for stats in group_stats], dim=0)
+        total_group_usage = torch.sum(stacked_usage, dim=0)
+
+        # find optimized bins for this group
+        min_range = group_stats[0]['min_range']
+        current_bins = group_stats[0]['edges']
+        alignment = group_stats[0]['alignment']
+        min_bin_size = group_stats[0]['min_bin_size']
+        new_bins = optimize_bins(
+            min_range=min_range,
+            bins=current_bins,
+            bins_usage=total_group_usage,
+            alignment=alignment,
+            min_bin_size=min_bin_size,
+        )
+
+        # configure gates in group with new bins
+        for i in gate_group:
+            gate = gate_modules[i]
+            capacity_bins = gate.get_capacity_bins()
+            capacity_bins.set_bins(new_bins)

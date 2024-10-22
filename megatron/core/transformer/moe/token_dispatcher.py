@@ -346,10 +346,10 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
         # We need to keep track of the token num if we drop tokens without padding them.
         self.num_out_tokens = None
         # Drop and pad the input to capacity.
-        self.drop_and_pad = self.config.moe_pad_expert_input_to_capacity
-        if self.drop_and_pad:
-            assert self.config.moe_expert_capacity_factor is not None
-        self.capacity = None
+        self.fixed_expert_capacity = (
+            self.config.moe_pad_expert_input_to_capacity
+        )
+        self.expert_capacity = None
 
         # A cuda stream synchronization is needed in self.token_permutation() in some cases,
         # because there are several non-blocking DtoH data transfers called in self.preprocess().
@@ -369,32 +369,33 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
         Returns:
             torch.Tensor: Tensor containing the number of tokens assigned to local expert.
         """
+
+        if self.fixed_expert_capacity:  # drop_and_pad or capacity_bins with max capacity
+            num_tokens_per_local_expert = torch.full(
+                (self.num_local_experts,), self.expert_capacity * self.ep_size, dtype=torch.long
+            )
+            return num_tokens_per_local_expert
+
         num_local_tokens_per_expert = torch.bincount(indices.view(-1), minlength=self.num_experts)
-        drop_without_pad = self.config.moe_expert_capacity_factor is not None and not self.drop_and_pad
+        drop_without_pad = (
+            self.config.moe_expert_capacity_factor is not None and not self.fixed_expert_capacity
+        )
+
         if not is_real_cuda_device_available() and drop_without_pad:
             # Dropped tokens are masked-out at core/transformer/moe/moe_layer.py:topk_softmax_with_capacity.
             # Mask value equals num_experts (max(expert_ids) + 1), so we need to drop the last position from
             # num_local_tokens_per_expert tensor, as it contains the sum of masked-out tokens, which
-            # is not needed for further calculations.
+            # is not needed for further calculations.            
             num_local_tokens_per_expert = num_local_tokens_per_expert[: self.num_experts]
-        # num_local_tokens_per_expert: [num_experts]
 
-        ep_size = self.config.expert_model_parallel_size
-        if self.drop_and_pad:
-            # probs: [num_experts, capacity]
-            self.capacity = self.probs.size(1)
-            num_tokens_per_local_expert = torch.full(
-                (self.num_local_experts,), self.capacity * self.ep_size, dtype=torch.long
-            )
-            return num_tokens_per_local_expert
-        elif self.config.moe_expert_capacity_factor is not None:
+        if self.config.moe_expert_capacity_factor is not None:
             # Token drop but no pad. A synchronization is needed before the first
             # permutation to get the `num_out_tokens` CPU value.
             self.num_out_tokens = num_local_tokens_per_expert.sum().to(
                 torch.device("cpu"), non_blocking=True
             )
             self.cuda_sync_point = "before_permutation_1"
-        elif ep_size > 1:
+        elif self.ep_size > 1:
             # Token dropless and enable ep. A synchronization is needed before expert parallel
             # AlltoAll communication to get the `input_splits` and `output_splits` CPU values.
             self.cuda_sync_point = "before_ep_alltoall"
@@ -403,19 +404,19 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
             # function returns to get the `tokens_per_expert` CPU value.
             self.cuda_sync_point = "before_finish"
 
-        if ep_size > 1:
+        if self.ep_size > 1:
             # ===================================================
             # Calculate input_splits, output_splits for alltoall-v.
             # ===================================================
             self.input_splits = (
-                num_local_tokens_per_expert.reshape(ep_size, self.num_local_experts)
+                num_local_tokens_per_expert.reshape(self.ep_size, self.num_local_experts)
                 .sum(axis=1)
                 .to(torch.device("cpu"), non_blocking=True)
                 .numpy()
             )
             num_global_tokens_per_expert = _gather_along_first_dim_expert_parallel(
                 num_local_tokens_per_expert
-            ).reshape(ep_size, self.num_experts)
+            ).reshape(self.ep_size, self.num_experts)
             self.num_global_tokens_per_local_expert = num_global_tokens_per_expert[
                 :, self.local_expert_indices[0] : self.local_expert_indices[-1] + 1
             ]
@@ -428,8 +429,8 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
                 torch.device("cpu"), non_blocking=True
             )
             # ===================================================
-            # num_global_tokens_per_expert: [ep_size, num_experts]
-            # num_global_tokens_per_local_expert: [ep_size, num_local_experts]
+            # num_global_tokens_per_expert: [self.ep_size, num_experts]
+            # num_global_tokens_per_local_expert: [self.ep_size, num_local_experts]
             # num_tokens_per_local_expert: [num_local_experts]
             # ===================================================
         else:
@@ -446,7 +447,7 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
             self.cuda_sync_point = "no_sync"
             self.global_input_tokens_local_experts_indices = torch.repeat_interleave(
                 self.expert_ids_per_ep_rank, self.num_global_tokens_per_local_expert.ravel()
-            )
+            )  # assigns expert id to each token in input sequence (s*topk)
 
         return num_tokens_per_local_expert
 
@@ -475,10 +476,16 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
         assert probs.dim() == 2, "Expected 2D tensor for probs"
         assert indices.dim() == 2, "Expected 2D tensor for indices"
         hidden_states = hidden_states.view(-1, self.hidden_shape[-1])
+
+        if self.fixed_expert_capacity:
+            self.expert_capacity = self.probs.size(1) # probs: [num_experts, capacity]
+
+
         tokens_per_expert = self.preprocess(indices)
 
         # Perform tensor parallel AlltoAll communication
         # hidden_states: [S*B/TP, H] -> [S*B, H/TP]
+
         if parallel_state.get_tensor_model_parallel_world_size() > 1:
             hidden_states = tensor_parallel.all_to_all_sp2hp(hidden_states)
 
@@ -490,7 +497,7 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
             hidden_states,
             indices,
             num_out_tokens=self.num_out_tokens,
-            padded_mode=self.drop_and_pad,
+            padded_mode=self.fixed_expert_capacity,
         )
 
         # Perform expert parallel AlltoAll communication
@@ -505,17 +512,17 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
 
         # Permutation 2: Sort alltoall output by local experts when num_local_experts > 1.
         if self.num_local_experts > 1:
-            if not self.drop_and_pad:
+            if not self.fixed_expert_capacity:
                 global_input_tokens, self.reversed_global_input_permutation_mapping = permute(
                     global_input_tokens, self.global_input_tokens_local_experts_indices
                 )
             else:
                 global_input_tokens = global_input_tokens.reshape(
-                    self.ep_size, self.num_local_experts, self.capacity, -1
+                    self.ep_size, self.num_local_experts, self.expert_capacity, -1
                 )
                 global_input_tokens = (
                     global_input_tokens.transpose(0, 1)
-                    .reshape(self.num_local_experts * self.ep_size * self.capacity, -1)
+                    .reshape(self.num_local_experts * self.ep_size * self.expert_capacity, -1)
                     .contiguous()
                 )
 
@@ -558,18 +565,18 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
 
         # Unpermutation 2: expert output to AlltoAll input
         if self.num_local_experts > 1:
-            if not self.drop_and_pad:
+            if not self.fixed_expert_capacity:
                 hidden_states = unpermute(
                     hidden_states,
                     self.reversed_global_input_permutation_mapping,
                 )
             else:
                 hidden_states = hidden_states.reshape(
-                    self.num_local_experts, self.ep_size, self.capacity, -1
+                    self.num_local_experts, self.ep_size, self.expert_capacity, -1
                 )
                 hidden_states = (
                     hidden_states.transpose(0, 1)
-                    .reshape(self.ep_size * self.num_local_experts * self.capacity, -1)
+                    .reshape(self.ep_size * self.num_local_experts * self.expert_capacity, -1)
                     .contiguous()
                 )
 
@@ -587,7 +594,7 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
             permutated_local_input_tokens,
             self.reversed_local_input_permutation_mapping,
             probs=self.probs,
-            padded_mode=self.drop_and_pad,
+            padded_mode=self.fixed_expert_capacity,
             restore_shape=self.hiddden_shape_before_permute,
         )
 

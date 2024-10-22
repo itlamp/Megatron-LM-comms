@@ -28,6 +28,7 @@ DP=${HL_DP:-1}
 TP=${HL_TP:-8}
 PP=${HL_PP:-1}
 MOE_EP=${HL_MOE_EP:-}
+MOE_TP=${HL_MOE_TP:-}
 SEQ_PARALLEL=${HL_SEQ_PARALLEL:-0}
 TOKEN_DISPATCHER_TYPE=${HL_TOKEN_DISPATCHER_TYPE:-alltoall}
 HOSTSFILE=${HL_HOSTSFILE:-}
@@ -45,6 +46,13 @@ MOE_TOKEN_DROP_POLICY=${HL_MOE_TOKEN_DROP_POLICY:-probs}  # either probs or posi
 MOE_PAD_EXPERT_INPUT_TO_CAPACITY=${HL_MOE_PAD_EXPERT_INPUT_TO_CAPACITY:-0}
 MOE_TOPK=${HL_MOE_TOPK:-2}
 MOE_ZLOSS_COEFF=${HL_MOE_ZLOSS_COEFF:-}
+
+MOE_NUM_CAPACITY_BINS=${HL_MOE_NUM_CAPACITY_BINS:-10}
+MOE_CAPACITY_BINS=${HL_MOE_CAPACITY_BINS:-}
+MOE_CAPACITY_BINS_EXP_BASE=${HL_CAPACITY_BINS_EXP_BASE:-1.5}
+MOE_CAPACITY_BINS_ALIGNMENT=${HL_MOE_CAPACITY_BINS_ALIGNMENT:-64}
+MOE_CAPACITY_BINS_OPTIMIZE_INTERVAL=${HL_MOE_CAPACITY_BINS_OPTIMIZE_INTERVAL:-300}
+MOE_CAPACITY_BINS_OPTIMIZE_MAX_GROUP=${HL_MOE_CAPACITY_BINS_OPTIMIZE_MAX_GROUP:-4}
 
 USE_LAZY_MODE=${HL_USE_LAZY_MODE:-1}
 USE_TORCH_COMPILE=${HL_USE_TORCH_COMPILE:-0}
@@ -142,6 +150,16 @@ fi
 if [[ "$USE_LAZY_MODE" = 1 && "$USE_TORCH_COMPILE" = 1 ]]; then
     echo "Cannot use lazy(HL_USE_LAZY_MODE) and torch.compile(HL_USE_TORCH_COMPILE) modes together"
     exit 1
+fi
+
+if [[ $MOE_NUM_CAPACITY_BINS -gt 0 ]]; then
+    if [[ ! -z $MOE_EXPERT_CAPACITY_FACTOR ]]; then
+        echo "Using either Capacity Bins or Capacity Factor for MoE Expert capacity."
+        exit 1
+    fi
+    echo "Using either Capacity Bins. Capacity factor value will be ignored. Token padding is done by default."
+    MOE_EXPERT_CAPACITY_FACTOR=""
+    MOE_PAD_EXPERT_INPUT_TO_CAPACITY=1
 fi
 
 echo "Using Num Experts=${MOE_NUM_EXPERTS} with MoE EP=${MOE_EP}"
@@ -334,11 +352,31 @@ if [ -n "$MOE_ZLOSS_COEFF" ]; then
     CMD="${CMD} --moe-z-loss-coeff ${MOE_ZLOSS_COEFF}"
 fi
 
+# ---------------------------
+# MoE Capacity Bins arguments
+# ---------------------------
+
+if [[ $MOE_NUM_CAPACITY_BINS -gt 0 ]]; then
+    CMD="${CMD} --moe-capacity-bins-num ${MOE_NUM_CAPACITY_BINS}"
+    CMD="${CMD} --moe-capacity-bins-exp-base ${MOE_CAPACITY_BINS_EXP_BASE}"
+    CMD="${CMD} --moe-capacity-bins-alignment ${MOE_CAPACITY_BINS_ALIGNMENT}"
+    CMD="${CMD} --moe-capacity-bins-optimize-interval ${MOE_CAPACITY_BINS_OPTIMIZE_INTERVAL}"
+    CMD="${CMD} --moe-capacity-bins-optimize-max-group ${MOE_CAPACITY_BINS_OPTIMIZE_MAX_GROUP}"
+fi
+
+if [ ! -z "$MOE_CAPACITY_BINS" ]; then
+    CMD="${CMD} --moe-capacity-bins ${MOE_CAPACITY_BINS}"
+fi
+
 # -------------------
 # Additonal arguments
 
 if [ $SEQ_PARALLEL -eq 1 ]; then
     CMD="${CMD} --sequence-parallel"
+fi
+
+if [ $MOE_TP -eq 1 ]; then
+    CMD="${CMD} --moe-extended-tp"
 fi
 
 if [ $CKP_ACT -eq 1 ]; then

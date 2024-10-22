@@ -17,6 +17,7 @@ from megatron.core.tensor_parallel.random import (
     get_data_parallel_rng_tracker_name,
 )
 from megatron.core.transformer.module import MegatronModule
+from megatron.core.transformer.moe.capacity_bins import CapacityBins
 from megatron.core.transformer.moe.moe_utils import (
     save_to_aux_losses_tracker,
     sinkhorn,
@@ -109,6 +110,23 @@ class TopKRouter(Router):
         super().__init__(config=config)
         self.topk = self.config.moe_router_topk
         self.routing_type = self.config.moe_router_load_balancing_type
+        self.capacity_bins_num = self.config.moe_capacity_bins_num
+        self.capacity_bins_exp_base = self.config.moe_capacity_bins_exp_base
+        self.capacity_bins_alignment = self.config.moe_capacity_bins_alignment
+        self.configured_bins = self.config.moe_configured_bins
+        self.capacity_bins = None
+        if self.capacity_bins_num > 0:
+            assert (
+                self.capacity_bins_exp_base >= 1.0
+            ), f'capacity_bins_exp_base must be >= 1.0, but got {self.capacity_bins_exp_base}'
+            self.capacity_bins = CapacityBins(
+                self.topk,
+                self.num_experts,
+                self.capacity_bins_num,
+                self.capacity_bins_exp_base,
+                self.capacity_bins_alignment,
+                configured_bins=self.configured_bins,
+            )
         self.input_jitter = None
 
     def sinkhorn_load_balancing(self, logits: torch.Tensor):
@@ -159,6 +177,7 @@ class TopKRouter(Router):
             pad_to_capacity=self.config.moe_pad_expert_input_to_capacity,
             drop_policy=self.config.moe_token_drop_policy,
             use_pre_softmax=self.config.moe_router_pre_softmax,
+            capacity_bins=self.capacity_bins,
         )
 
         if self.training:
@@ -289,6 +308,7 @@ class TopKRouter(Router):
                 pad_to_capacity=self.config.moe_pad_expert_input_to_capacity,
                 drop_policy=self.config.moe_token_drop_policy,
                 use_pre_softmax=self.config.moe_router_pre_softmax,
+                capacity_bins=self.capacity_bins,
             )
         else:
             raise ValueError(f"Unsupported MoE routing type: {self.routing_type}")
@@ -312,3 +332,16 @@ class TopKRouter(Router):
         scores, indices = self.routing(logits)
 
         return scores, indices
+
+    def get_stats(self, incremental=True):
+        if self.capacity_bins is not None:
+            capacity_stats = self.capacity_bins.get_stats(incremental)
+            if capacity_stats is not None:
+                return {'capacity_bins': capacity_stats}
+        return None
+
+    def has_capacity_bins(self):
+        return self.capacity_bins is not None
+
+    def get_capacity_bins(self):
+        return self.capacity_bins

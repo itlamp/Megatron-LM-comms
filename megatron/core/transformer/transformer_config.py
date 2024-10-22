@@ -273,18 +273,32 @@ class TransformerConfig(ModelParallelConfig):
     moe_input_jitter_eps: float = None
     """Add noise to the input tensor by applying jitter with a specified epsilon value."""
 
-    moe_token_dropping: bool = False  # TODO: Support token dropping.
-    """This feature involves selectively dropping and padding tokens for each expert to achieve a
-    specified capacity, similar to GShard, Switch-Transformer, and DeepSpeed-MoE. Note that this is
-    currently unsupported so should remain False."""
-
     moe_token_dispatcher_type: str = "allgather"
     """The type of token dispatcher to use. The default is 'allgather'. Options are 'allgather' and 'alltoall'."""
+
     moe_per_layer_logging: bool = False
     """Enable per-layer logging for MoE, currently supports auxiliary loss and z loss."""
 
     moe_expert_capacity_factor: float = None
     """moe_expert_capacity_factor (float): The capacity factor for each expert, None means no token will be dropped. The default is None."""
+
+    moe_capacity_bins_num: int = 0
+    """moe_capacity_bins_num (int): Number of capacity bins to use in case of moe_expert_capacity_factor = None. The default is 0."""
+
+    moe_capacity_bins_exp_base: float = 1.5
+    """moe_capacity_bins_exp_base (float): In case of capacity bins, exponential growing factor for bin width. The default is 1.5."""
+
+    moe_capacity_bins_optimize_interval: int = 300
+    """moe_capacity_bins_optimize_interval (int): Interval for capacity bins optimization. The default is 300."""
+
+    moe_capacity_bins_optimize_max_group: int = 4
+    """moe_capacity_bins_optimize_max_group (int): Maximum number of experts to be grouped for capacity bins optimization. The default is 4."""
+
+    moe_capacity_bins_alignment: int = 64
+    """moe_capacity_bins_alignment (int): In case of capacity bins, required bins alignment. The default is 64."""
+
+    moe_configured_bins: Optional[list] = None
+    """moe_configured_bins (list, optional): Explicit configuration of capacity bin edges. The default is None."""
 
     moe_pad_expert_input_to_capacity: bool = False
     """moe_pad_expert_input_to_capacity (bool): If True, pads the input for each expert to match the expert capacity length, effective only after the moe_expert_capacity_factor is set. The default setting is False."""
@@ -358,12 +372,6 @@ class TransformerConfig(ModelParallelConfig):
             if self.moe_router_load_balancing_type not in ["aux_loss", "none"]:
                 raise ValueError(
                     f'moe_expert_capacity_factor only works with aux_loss or none load balancing'
-                )
-
-        if self.moe_pad_expert_input_to_capacity:
-            if self.moe_expert_capacity_factor is None:
-                raise ValueError(
-                    f'moe_expert_capacity_factor must be set to use moe_pad_expert_input_to_capacity'
                 )
 
         if self.cpu_offloading and (

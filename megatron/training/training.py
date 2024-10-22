@@ -43,7 +43,9 @@ from megatron.training.initialize import set_jit_fusion_options
 from megatron.training.optimizer_param_scheduler import OptimizerParamScheduler
 from megatron.legacy.data.data_samplers import build_pretraining_data_loader
 from megatron.core.transformer.dot_product_attention import track_attention_z_loss_metrics
-from megatron.core.transformer.moe.moe_utils import track_moe_metrics
+from megatron.core.transformer.moe.moe_layer import MoELayer
+from megatron.core.transformer.moe.moe_utils import track_moe_metrics, optimize_moe_capacity
+from megatron.core.transformer.moe.router import TopKRouter
 from megatron.core.pipeline_parallel import get_forward_backward_func
 from megatron.core.num_microbatches_calculator import (
     get_current_global_batch_size,
@@ -1063,6 +1065,15 @@ def train(forward_step_func, model, optimizer, opt_param_scheduler,
     report_memory_flag = True
     exit = False
 
+    gate_modules = []
+    num_experts_list = []
+    if args.num_experts is not None:
+        for _, module in model[0].named_modules():
+            if isinstance(module, TopKRouter):
+                gate_modules.append(module)
+            elif isinstance(module, MoELayer):
+                num_experts_list.append(module.num_local_experts)
+
     if args.manual_gc:
         # Disable the default garbage collector and perform the collection manually.
         # This is to align the timing of garbage collection across ranks.
@@ -1189,6 +1200,10 @@ def train(forward_step_func, model, optimizer, opt_param_scheduler,
             print_rank_0(f">>> Weight hashes match after {iteration} iterations...")
             if args.use_distributed_optimizer and args.overlap_param_gather:
                 optimizer.enable_pre_hook()
+
+        if args.num_experts is not None and args.moe_capacity_bins_optimize_interval > 0 \
+            and iteration > 0 and iteration % args.moe_capacity_bins_optimize_interval == 0:
+            optimize_moe_capacity(global_rank=torch.distributed.get_rank(), gate_modules=gate_modules, num_experts=num_experts_list, step=iteration, max_grouped_experts=args.moe_capacity_bins_optimize_max_group)
 
         # Autoresume
         if args.adlr_autoresume and \

@@ -11,6 +11,8 @@ import os
 import torch
 import types
 
+from typing import Optional
+
 import torch.nn.functional as F
 
 from megatron.core.dist_checkpointing.validation import StrictHandling
@@ -1849,6 +1851,19 @@ def _add_moe_args(parser):
                        help='Enable checkpointing for moe_layer, should be used when memory is not sufficient.')
     group.add_argument('--moe-extended-tp', action='store_true',
                        help='Alternative to expert parallelism, all experts are sharded across TPXEP domain.')
+    # Capacity bins arguments
+    group.add_argument('--moe-capacity-bins-num', type=int, default=0,
+                       help='Number of capacity bins to use in case of moe_expert_capacity_factor = None. The default is 0.')
+    group.add_argument('--moe-capacity-bins-exp-base', type=float, default=1.5,
+                       help='In case of capacity bins, exponential growing factor for bin width. The default is 1.5.')
+    group.add_argument('--moe-capacity-bins-optimize-interval', type=int, default=300,
+                       help='Interval for capacity bins optimization. The default is 300.')
+    group.add_argument('--moe-capacity-bins-optimize-max-group', type=int, default=4,
+                       help='Maximum number of experts to be grouped for capacity bins optimization. The default is 4.')
+    group.add_argument('--moe-capacity-bins-alignment', type=int, default=64,
+                       help='In case of capacity bins, required bins alignment. The default is 64.')
+    group.add_argument('--moe-configured-bins', type=Optional[list], default=None,
+                       help='Explicit configuration of capacity bin edges. The default is None.')
 
     return parser
 
