@@ -98,13 +98,19 @@ if __name__ == "__main__":
     except:
         mlm_unit_test_xml_dir = os.getcwd()
 
+    try:
+        mlm_unit_test_report = sys.argv[2]
+    except:
+        mlm_unit_test_report = "mlm_unit_test_report.csv.log"
+
+
     mlm_unit_test_xml_dir += "/"
 
     # Get all the xml files in a list
     mlm_unit_test_xml_files = get_xml_files(mlm_unit_test_xml_dir, "xml")
 
     # Set the csv file name to be generated
-    mlm_unit_test_csv_file  = mlm_unit_test_xml_dir + "mlm_unit_test_report.csv.log"
+    mlm_unit_test_csv_file  = mlm_unit_test_xml_dir + mlm_unit_test_report
 
     aggregate_data=[]
     for i in range(8):

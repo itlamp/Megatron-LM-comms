@@ -24,6 +24,10 @@ run_megatron_lm_unit_tests()
                 shift
                 mlm_root_dir=$1
             ;;
+            -m|--mode)
+                shift
+                execution_mode=$1
+            ;;
             -h|--help)
                 usage
                 exit 0
@@ -36,6 +40,16 @@ run_megatron_lm_unit_tests()
         esac
         shift
     done
+
+    if [[ $execution_mode == "lazy" ]]; then
+        export PT_HPU_LAZY_MODE=1
+        echo "*********** Running MLM unit tests in lazy mode ***********"
+        unit_test_report_file="mlm_unit_test_report_lazy.csv.log"
+    elif [ "$execution_mode" = "eager" ]; then
+        export PT_HPU_LAZY_MODE=0
+        echo "*********** Running MLM unit tests in eager mode ***********"
+        unit_test_report_file="mlm_unit_test_report_eager.csv.log"
+    fi
 
     echo "Output directory $out_dir"
     echo "Switching to Megatron LM Root $mlm_root_dir"
@@ -87,12 +101,12 @@ run_megatron_lm_unit_tests()
         rm -rf ${out_dir}/test_*.py.xml
     fi
 
-    Test_Cmd="python $mlm_root_dir/.ci/scripts/report_generator.py $out_dir/"
+    Test_Cmd="python $mlm_root_dir/.ci/scripts/report_generator.py $out_dir/ $unit_test_report_file"
     echo $Test_Cmd
     (eval $Test_Cmd)
     return_code=$?
     if [ $return_code -ne 0 ]; then
-        echo "Command failed for generate_report with return code $return_code"
+        echo "Report generation with return code $return_code"
         result=$return_code
     fi
     cd -

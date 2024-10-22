@@ -50,6 +50,7 @@ common:
 testsMap:
   Test_Megatron_LM_fork_gaudi2_asic_8cards_unit_tests_hpu:
     stages:
-      Run Megatron LM Unit tests on HPU:
-        filter: -mlm $HABANA_SOFTWARE_STACK/Megatron-LM-fork -o ${WORKSPACE}
-
+      Run Megatron LM Unit tests on HPU in lazy mode:
+        filter: -mlm $HABANA_SOFTWARE_STACK/Megatron-LM-fork -m lazy -o ${WORKSPACE}
+      Run Megatron LM Unit tests on HPU in eager mode:
+        filter: -mlm $HABANA_SOFTWARE_STACK/Megatron-LM-fork -m eager -o ${WORKSPACE}

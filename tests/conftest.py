@@ -1,6 +1,6 @@
 # Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
 
-
+import os
 try:
     import habana_frameworks.torch.gpu_migration
 except:
@@ -101,9 +101,31 @@ unit_tests_to_deselect = {
     ],
 }
 
+unit_tests_to_deselect_eager_only = {
+    'https://jira.habana-labs.com/browse/SW-TODO': [
+        'tests/unit_tests/inference/', #Fails to exit gracefully 9/11 passed.
+    ],
+    'https://jira.habana-labs.com/browse/SW-206331': [
+        'tests/unit_tests/transformer/test_module.py::TestFloat16Module::test_fp16_module',
+    ],
+    'https://jira.habana-labs.com/browse/SW-206335': [
+        'tests/unit_tests/transformer/test_module.py::TestFloat16Module::test_bf16_module',
+    ],
+    'https://jira.habana-labs.com/browse/SW-206337': [
+        'tests/unit_tests/transformer/test_attention.py::TestParallelAttention::test_fused_rope_gpu_forward',
+    ],
+}
+
 
 all_xfails_dict = {
         node_id: jira for jira in unit_tests_to_deselect for node_id in unit_tests_to_deselect[jira]}
+
+eager_only_xfail_dict = {
+        node_id: jira for jira in unit_tests_to_deselect_eager_only for node_id in unit_tests_to_deselect_eager_only[jira]}
+
+
+if os.getenv("PT_HPU_LAZY_MODE") == "0":
+    all_xfails_dict.update(eager_only_xfail_dict)
 
 def pytest_collection_modifyitems(config, items):
     for item in items:
