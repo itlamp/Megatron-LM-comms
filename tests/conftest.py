@@ -30,25 +30,6 @@ def get_reason_for_xfail(test_dict, nodeid):
     return ""
 
 unit_tests_to_deselect = {
-    'https://jira.habana-labs.com/browse/SW-TODO': [
-        'tests/unit_tests/data/test_preprocess_data.py::test_preprocess_data_bert',
-        'tests/unit_tests/inference/test_modelopt_gpt_model.py::TestModelOptGPTModel::test_load_te_state_dict_pre_hook',
-        'tests/unit_tests/dist_checkpointing/',
-        'tests/unit_tests/transformer/moe/test_sequential_mlp.py::TestParallelSequentialMLP::test_gpu_forward',
-        'tests/unit_tests/transformer/moe/test_token_dispatcher.py::TestAllgatherDispatcher::test_extended_tp_forward_backward',
-        'tests/unit_tests/transformer/test_attention.py::TestParallelAttention::test_constructor',
-        'tests/unit_tests/transformer/test_mlp.py::TestParallelMLP::test_gpu_forward',
-        'tests/unit_tests/transformer/test_rope.py::TestRotaryEmbedding::test_constructor',
-        'tests/unit_tests/transformer/test_rope.py::TestRotaryEmbedding::test_gpu_forward',
-        'tests/unit_tests/transformer/test_rope.py::TestRotaryEmbedding::test_cpu_forward',
-        'tests/unit_tests/transformer/test_transformer_block.py::TestParallelTransformerBlock::test_constructor',
-        'tests/unit_tests/fusions/test_torch_softmax.py::TestTorchSoftmax::test_causal_mask_equal_scores',
-        'tests/unit_tests/models/test_gpt_model.py::TestGPTModel::test_constructor',
-        'tests/unit_tests/models/test_multimodal_projector.py::TestMultimodalProjector::test_constructor',
-        'tests/unit_tests/inference/text_generation_controllers/test_simple_text_generation_controller.py::TestTextGenerationController::test_generate_all_output_tokens_static_batch',
-        'tests/unit_tests/test_utils.py::test_straggler_detector',
-        'tests/unit_tests/transformer/test_spec_customization.py::TestSpecCustomization::test_transformer_block_custom',
-    ],
     'https://jira.habana-labs.com/browse/SW-202661': [
         'tests/unit_tests/tensor_parallel/test_random.py::test_checkpoint',
     ],
@@ -99,11 +80,45 @@ unit_tests_to_deselect = {
         'tests/unit_tests/transformer/moe/test_grouped_mlp.py::TestTEGroupedMLP::test_gpu_forward_backward',
         'tests/unit_tests/transformer/moe/test_grouped_mlp.py::TestTEGroupedMLP::test_gpu_forward_backward_with_no_tokens_allocated'
     ],
+    'https://jira.habana-labs.com/browse/SW-206537': [
+        'tests/unit_tests/dist_checkpointing/test_flattened_resharding.py',
+    ],
+    'https://jira.habana-labs.com/browse/SW-206543': [
+        'tests/unit_tests/dist_checkpointing/test_fully_parallel.py::TestFullyParallelSaveAndLoad::test_memory_usage[cuda]',
+        'tests/unit_tests/dist_checkpointing/test_fully_parallel.py::TestFullyParallelSaveAndLoad::test_memory_usage[cpu]',
+    ],
+    'https://jira.habana-labs.com/browse/SW-206546': [
+        'tests/unit_tests/dist_checkpointing/test_optimizer.py',
+    ],
+    'https://jira.habana-labs.com/browse/SW-206557': [
+        'tests/unit_tests/transformer/test_rope.py::TestRotaryEmbedding::test_constructor',
+        'tests/unit_tests/transformer/test_rope.py::TestRotaryEmbedding::test_gpu_forward',
+        'tests/unit_tests/transformer/test_rope.py::TestRotaryEmbedding::test_cpu_forward',
+        'tests/unit_tests/transformer/moe/test_sequential_mlp.py::TestParallelSequentialMLP::test_gpu_forward',
+        'tests/unit_tests/transformer/test_mlp.py::TestParallelMLP::test_gpu_forward',
+    ],
+    'https://jira.habana-labs.com/browse/SW-206558': [
+        'tests/unit_tests/transformer/test_attention.py::TestParallelAttention::test_constructor',
+        'tests/unit_tests/models/test_multimodal_projector.py::TestMultimodalProjector::test_constructor',
+    ],
+    'https://jira.habana-labs.com/browse/SW-206559' : [
+        'tests/unit_tests/data/test_preprocess_data.py::test_preprocess_data_bert',
+    ],
+    'https://jira.habana-labs.com/browse/SW-206560': [
+        'tests/unit_tests/transformer/test_spec_customization.py::TestSpecCustomization::test_transformer_block_custom',
+    ],
+    'https://jira.habana-labs.com/browse/SW-206561':[
+        'tests/unit_tests/test_utils.py::test_straggler_detector',
+    ],
+    'https://jira.habana-labs.com/browse/SW-206562' : [
+        'tests/unit_tests/fusions/test_torch_softmax.py::TestTorchSoftmax::test_causal_mask_equal_scores',
+    ],
 }
 
 unit_tests_to_deselect_eager_only = {
     'https://jira.habana-labs.com/browse/SW-TODO': [
         'tests/unit_tests/inference/', #Fails to exit gracefully 9/11 passed.
+        'tests/unit_tests/inference/text_generation_controllers/test_simple_text_generation_controller.py::TestTextGenerationController::test_generate_all_output_tokens_static_batch', #Fails to exit gracefully
     ],
     'https://jira.habana-labs.com/browse/SW-206331': [
         'tests/unit_tests/transformer/test_module.py::TestFloat16Module::test_fp16_module',
@@ -114,6 +129,41 @@ unit_tests_to_deselect_eager_only = {
     'https://jira.habana-labs.com/browse/SW-206337': [
         'tests/unit_tests/transformer/test_attention.py::TestParallelAttention::test_fused_rope_gpu_forward',
     ],
+    'https://jira.habana-labs.com/browse/SW-206551' : [
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModel::test_sharded_state_dict_save_load[get_gpt_layer_with_transformer_engine_spec-get_gpt_layer_local_spec]',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModel::test_sharded_state_dict_save_load[get_gpt_layer_local_spec-get_gpt_layer_with_transformer_engine_spec]',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModelReconfiguration::test_parallel_reconfiguration_e2e[False-tp-dp-pp-tp-pp-dp-src_tp_pp5-dest_tp_pp5-get_gpt_layer_with_transformer_engine_spec-get_gpt_layer_local_spec]',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModelReconfiguration::test_parallel_reconfiguration_e2e[True-tp-dp-pp-tp-dp-pp-src_tp_pp6-dest_tp_pp6-get_gpt_layer_local_spec-get_gpt_layer_with_transformer_engine_spec]',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModelReconfiguration::test_parallel_reconfiguration_e2e[False-tp-pp-dp-tp-pp-dp-src_tp_pp7-dest_tp_pp7-get_gpt_layer_with_transformer_engine_spec-get_gpt_layer_local_spec]',
+        'tests/unit_tests/dist_checkpointing/models/test_retro_model.py::TestRetroModel::test_sharded_state_dict_save_load[retro-te-local]',
+        'tests/unit_tests/dist_checkpointing/models/test_retro_model.py::TestRetroModel::test_sharded_state_dict_save_load[retro-local-te]',
+        'tests/unit_tests/dist_checkpointing/models/test_t5_model.py::TestT5Model::test_sharded_state_dict_save_load[t5-te-local]',
+        'tests/unit_tests/dist_checkpointing/models/test_t5_model.py::TestT5Model::test_sharded_state_dict_save_load[t5-local-te]',
+        'tests/unit_tests/dist_checkpointing/models/test_bert_model.py::TestBertModel::test_sharded_state_dict_save_load[dst_layer_spec0-src_layer_spec1]',
+        'tests/unit_tests/dist_checkpointing/models/test_bert_model.py::TestBertModel::test_sharded_state_dict_save_load[dst_layer_spec1-src_layer_spec0]',
+        'tests/unit_tests/dist_checkpointing/models/test_bert_model.py::TestBERTModelReconfiguration::test_parallel_reconfiguration_e2e[True-src_tp_pp5-dest_tp_pp5-src_layer_spec5-dst_layer_spec5]',
+        'tests/unit_tests/dist_checkpointing/models/test_bert_model.py::TestBERTModelReconfiguration::test_parallel_reconfiguration_e2e[False-src_tp_pp6-dest_tp_pp6-src_layer_spec6-dst_layer_spec6]',
+    ],
+    'https://jira.habana-labs.com/browse/SW-206537':[
+        'tests/unit_tests/dist_checkpointing/models/test_mlp_glu.py',
+        'tests/unit_tests/dist_checkpointing/models/test_grouped_mlp.py',
+        'tests/unit_tests/dist_checkpointing/models/test_sequential_mlp.py',
+    ],
+}
+
+
+unit_tests_to_deselect_lazy_only = {
+    'https://jira.habana-labs.com/browse/SW-206540' : [
+        'tests/unit_tests/inference/text_generation_controllers/test_simple_text_generation_controller.py::TestTextGenerationController::test_generate_all_output_tokens_static_batch',
+        'tests/unit_tests/dist_checkpointing/test_serialization.py',
+        'tests/unit_tests/dist_checkpointing/models/test_t5_model.py',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py',
+        'tests/unit_tests/dist_checkpointing/models/test_grouped_mlp.py',
+        'tests/unit_tests/dist_checkpointing/models/test_mlp_glu.py',
+        'tests/unit_tests/dist_checkpointing/models/test_retro_model.py',
+        'tests/unit_tests/dist_checkpointing/models/test_sequential_mlp.py',
+        'tests/unit_tests/dist_checkpointing/models/test_bert_model.py',
+    ],
 }
 
 
@@ -123,9 +173,13 @@ all_xfails_dict = {
 eager_only_xfail_dict = {
         node_id: jira for jira in unit_tests_to_deselect_eager_only for node_id in unit_tests_to_deselect_eager_only[jira]}
 
+lazy_only_xfail_dict = {
+        node_id: jira for jira in unit_tests_to_deselect_lazy_only for node_id in unit_tests_to_deselect_lazy_only[jira]}
 
 if os.getenv("PT_HPU_LAZY_MODE") == "0":
     all_xfails_dict.update(eager_only_xfail_dict)
+else:
+    all_xfails_dict.update(lazy_only_xfail_dict)
 
 def pytest_collection_modifyitems(config, items):
     for item in items:

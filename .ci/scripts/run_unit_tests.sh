@@ -106,7 +106,7 @@ run_megatron_lm_unit_tests()
     (eval $Test_Cmd)
     return_code=$?
     if [ $return_code -ne 0 ]; then
-        echo "Report generation with return code $return_code"
+        echo "Report generation completed with return code $return_code"
         result=$return_code
     fi
     cd -
