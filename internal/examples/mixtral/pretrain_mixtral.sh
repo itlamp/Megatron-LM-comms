@@ -47,6 +47,8 @@ MOE_TOPK=${HL_MOE_TOPK:-2}
 MOE_ZLOSS_COEFF=${HL_MOE_ZLOSS_COEFF:-}
 
 USE_LAZY_MODE=${HL_USE_LAZY_MODE:-1}
+USE_TORCH_COMPILE=${HL_USE_TORCH_COMPILE:-0}
+
 USE_FUSED_SDPA=${HL_USE_FUSED_SDPA:-1}
 USE_FUSED_SDPA_WITH_RECOMPUTE=${HL_USE_FUSED_SDPA_WITH_RECOMPUTE:-0}
 USE_FUSED_RMSNORM=${HL_USE_FUSED_RMSNORM:-1}
@@ -136,6 +138,12 @@ if [ -z "${MOE_EP}" ]; then
       MOE_EP=${MOE_NUM_EXPERTS}
   fi
 fi
+
+if [[ "$USE_LAZY_MODE" = 1 && "$USE_TORCH_COMPILE" = 1 ]]; then
+    echo "Cannot use lazy(HL_USE_LAZY_MODE) and torch.compile(HL_USE_TORCH_COMPILE) modes together"
+    exit 1
+fi
+
 echo "Using Num Experts=${MOE_NUM_EXPERTS} with MoE EP=${MOE_EP}"
 
 # ------------------------------------------------------------------------
@@ -246,13 +254,14 @@ fi
 # training script command
 
 if [ $USE_LAZY_MODE -eq 0 ]; then
-    CMD="${CMD} PT_HPU_LAZY_MODE=0"
+    CMD="${CMD} -x PT_HPU_LAZY_MODE=0"
 fi
 
 MLM_SCRIPT="${MEGATRON_LM_ROOT}/pretrain_gpt.py"
 
 CMD="${CMD} \
     python ${MLM_SCRIPT} \
+    --use-torch-compile ${USE_TORCH_COMPILE} \
     --use-mcore-models \
     --disable-bias-linear \
     --seq-length ${SEQ_LEN} \
