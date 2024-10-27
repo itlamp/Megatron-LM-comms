@@ -287,6 +287,15 @@ def get_rng_state(use_dist_ckpt: bool = False):
     return rng_state_list
 
 
+def repair_checkpoint(state_dict):
+    in_state_dict = state_dict
+    out_state_dict = {}
+    for src_key in in_state_dict.keys():
+        dest_key = src_key[10:] if src_key.startswith("_orig_mod.") else src_key
+        out_state_dict[dest_key] = in_state_dict[src_key]
+    return out_state_dict
+
+
 def save_checkpoint(iteration, model, optimizer, opt_param_scheduler, num_floating_point_operations_so_far, checkpointing_context=None,
                     pipeline_rank=None,expert_rank=None, tensor_rank=None, pipeline_parallel=None, expert_parallel=None):
     """Save a model checkpoint.
@@ -847,10 +856,12 @@ def load_checkpoint(model, optimizer, opt_param_scheduler, load_arg='load', stri
     # Model.
     strict = False if args.retro_add_retriever else strict
     if len(model) == 1:
+        state_dict['model'] = repair_checkpoint(state_dict['model'])
         model[0].load_state_dict(state_dict['model'], strict=strict)
     else:
         for i in range(len(model)):
             mpu.set_virtual_pipeline_model_parallel_rank(i)
+            state_dict['model%d' % i] = repair_checkpoint(state_dict['model%d' % i])
             model[i].load_state_dict(state_dict['model%d' % i], strict=strict)
 
     # Fix up query/key/value matrix ordering if needed.

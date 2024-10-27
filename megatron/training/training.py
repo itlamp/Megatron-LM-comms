@@ -595,6 +595,9 @@ def setup_model_and_optimizer(model_provider_func,
         if args.fp16:
             optimizer.reload_model_params()
 
+    if args.use_torch_compile:
+        model[0] = torch.compile(model[0], backend='hpu_backend')
+
     return model, optimizer, opt_param_scheduler
 
 

@@ -114,9 +114,6 @@ def model_provider(pre_process=True, post_process=True) -> Union[GPTModel, megat
             rotary_base=args.rotary_base
         )
 
-    if args.use_torch_compile:
-        model = torch.compile(model, backend='hpu_backend')
-
     return model
 
 
