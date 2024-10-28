@@ -30,9 +30,6 @@ def get_reason_for_xfail(test_dict, nodeid):
     return ""
 
 unit_tests_to_deselect = {
-    'https://jira.habana-labs.com/browse/SW-202661': [
-        'tests/unit_tests/tensor_parallel/test_random.py::test_checkpoint',
-    ],
     'https://jira.habana-labs.com/browse/SW-201768': [
         'tests/unit_tests/distributed/test_param_and_grad_buffer.py::test_bucket_sizes[False-True-None]',
         'tests/unit_tests/distributed/test_param_and_grad_buffer.py::test_bucket_sizes[False-True-9999]',
