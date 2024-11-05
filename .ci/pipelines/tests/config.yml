@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://artifactory-kfs.habana-labs.com:443/artifactory/devops-generic-dev-local/json-ci-yaml-schemas/test_config.json
 testJobConfig:
   llama_mlm_1x_lazy:
     envVars:
@@ -32,7 +33,7 @@ testJobConfig:
           IS_K8S_CONTAINER_TESTER: 'true'
         hwType:
           asic:
-            jobTimeout: 180
+            jobTimeout: '180'
             cards: 8
 
   promote_llama_mlm_short_perf:
@@ -42,7 +43,7 @@ testJobConfig:
           IS_K8S_CONTAINER_TESTER: 'true'
         hwType:
           asic:
-            jobTimeout: 180
+            jobTimeout: '180'
             cards: 8
 
   promote_llama_mlm_short_accuracy_future:
@@ -52,7 +53,7 @@ testJobConfig:
           IS_K8S_CONTAINER_TESTER: 'true'
         hwType:
           asic:
-            jobTimeout: 180
+            jobTimeout: '180'
             cards: 8
 
   promote_llama_mlm_short_perf_future:
@@ -62,7 +63,7 @@ testJobConfig:
           IS_K8S_CONTAINER_TESTER: 'true'
         hwType:
           asic:
-            jobTimeout: 180
+            jobTimeout: '180'
             cards: 8
 
   test_linters:
@@ -73,7 +74,7 @@ testJobConfig:
       cpu:
 
   tests_gpu_ci:
-    jobTimeout: 480
+    jobTimeout: '480'
     customJenkinsFile: .ci/pipelines/tests/gpu.jenkinsfile
     envVars:
       TEST_SUITE: ci

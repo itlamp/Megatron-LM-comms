@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://artifactory-kfs.habana-labs.com:443/artifactory/devops-generic-dev-local/json-ci-yaml-schemas/presubmit_config.json
 launchers:
 - testToLaunch: Megatron_LM_fork/Tests/Test_Megatron_LM_fork_gaudi2_asic_llama_mlm_1x_lazy
   silentMode: false
