@@ -54,3 +54,5 @@ testsMap:
     stages:
       pt_short_perf_promote_llama2_7b_mlm_8x_g2:
         filter: "${HABANA_SOFTWARE_STACK}/pytorch-training-tests/tests/torch_training_tests/k8s_container/gaudi2/8x/promote/pt_short_perf_promote_llama2_7b_mlm_8x_g2 --job_scenario pt_short_perf_promote_8x_g2"
+      pt_short_perf_promote_llama3_8b_fp8_mlm_8x_g2:
+        filter: "${HABANA_SOFTWARE_STACK}/pytorch-training-tests/tests/torch_training_tests/k8s_container/gaudi2/8x/promote/pt_short_perf_promote_llama3_8b_fp8_mlm_8x_g2 --job_scenario pt_short_perf_promote_llama3_8x_g2"
