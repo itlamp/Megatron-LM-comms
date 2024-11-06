@@ -200,9 +200,18 @@ def test_copyright_header(file_path: Union[str, Path], current_year: str, upstre
             # Read 500 characters.
             content = file.read(500)
 
-            file_has_header = all(
-                indicator in content.lower()
-                for indicator in ["copyright", "(c)", "habana labs", current_year]
+            file_has_header = any(
+                [
+                    bool(
+                        re.match(fr".*Copyright\s\(C\)\s{current_year}\sIntel Corporation", content)
+                    ),
+                    bool(re.match(fr".*©\s\d{{4}}-{current_year}\sIntel Corporation", content)),
+                    bool(re.match(fr".*©\s\d{{4}},\s{current_year}\sIntel Corporation", content)),
+                    all(
+                        indicator in content.lower()
+                        for indicator in ["copyright", "(c)", "habana labs", current_year]
+                    ),
+                ]
             )
 
             if not file_has_header:
