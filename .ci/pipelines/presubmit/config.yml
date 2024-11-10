@@ -1,0 +1,32 @@
+orchestratorConfig:
+  testConfig:
+  - testToLaunch: habana-internal/Megatron_LM_fork/Tests/Test_Megatron_LM_fork_gaudi2_asic_llama_mlm_1x_lazy
+    silentMode: false
+    triggerMap:
+    - repository: Megatron-LM-fork
+      gitHubOrg: habana-internal
+      regex:
+      - '^(?!.*README\.md)(?!.*tests/).*'
+  - testToLaunch: habana-internal/Megatron_LM_fork/Tests/Test_Megatron_LM_fork_cpu_test_linters
+    silentMode: false
+    triggerMap:
+    - repository: Megatron-LM-fork
+      gitHubOrg: habana-internal
+      regex:
+      - '^(?!.*README\.md).*'
+  - testToLaunch: habana-internal/Megatron_LM_fork/Tests/Test_Megatron_LM_fork_gaudi2_asic_8cards_unit_tests_hpu
+    triggerMap:
+    - repository: Megatron-LM-fork
+      gitHubOrg: habana-internal
+      regex:
+      - '^(?!.*README\.md).*'
+  - testToLaunch: habana-internal/Megatron_LM_fork/Tests/Test_Megatron_LM_fork_gpu_tests_gpu_ci
+    silentMode: false
+    triggerMap:
+    - repository: Megatron-LM-fork
+      gitHubOrg: habana-internal
+      regex:
+      - '^(?!.*README\.md).*'
+  triggerMap:
+  - repository: Megatron-LM-fork
+    gitHubOrg: habana-internal

@@ -3,7 +3,9 @@ common:
   testRepos:
     - repository: automation
     - repository: Megatron-LM-fork
+      githubOrg: habana-internal
     - repository: habanalabs
+      githubOrg: habana-internal
   config:
     testCommand: run_habana_megatron_lm_linters
     saveToFileBeatMount: true
