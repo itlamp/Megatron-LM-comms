@@ -1,4 +1,3 @@
 # yaml-language-server: $schema=https://artifactory-kfs.habana-labs.com:443/artifactory/devops-generic-dev-local/json-ci-yaml-schemas/component_config.json
 config:
-  gerritTriggerMap:
-  - repository: Megatron-LM-fork
+  jobTimeout: '120'
