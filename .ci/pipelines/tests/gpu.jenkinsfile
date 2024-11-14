@@ -123,7 +123,13 @@ pipeline {
                             ssh-keyscan -p29418 -H gerrit.habana-labs.com >> ~/.ssh/known_hosts
                             chmod 600 ~/.ssh/known_hosts
                             git clone ssh://${SCM_USERNAME}@gerrit.habana-labs.com:29418/Megatron-LM-fork.git
+                            git config --global --add safe.directory \$(pwd)
+                            cd Megatron-LM-fork
+                            git checkout ${branch}
                         """
+                        if (env.GERRIT_REFSPEC != "" && env.GERRIT_PATCHSET_REVISION != "" && env.GIT_PROJECT == "Megatron-LM-fork"){
+                           sh "cd Megatron-LM-fork && git fetch ssh://${SCM_USERNAME}@gerrit.habana-labs.com:29418/Megatron-LM-fork ${env.GERRIT_REFSPEC} && git checkout FETCH_HEAD"
+                        }
                     }
                 }
             }
