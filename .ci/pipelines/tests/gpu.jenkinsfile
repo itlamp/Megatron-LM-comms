@@ -141,7 +141,9 @@ pipeline {
             steps {
                 script {
                     sh '''#!/bin/bash -l
-                        cd Megatron-LM-fork && echo "${BUILD_NUMBER}: $(git rev-parse HEAD)"
+                        git config --global --add safe.directory \$(pwd)
+                        cd Megatron-LM-fork
+                        echo "${BUILD_NUMBER}: $(git rev-parse HEAD)"
                     '''
                 }
             }
