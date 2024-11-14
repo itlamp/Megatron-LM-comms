@@ -1,5 +1,9 @@
 final String SCM_CREDENTIALS_ID = "swjenkins_ssh_key"
 final String SCM_USERNAME = "swjenkins"
+def stableBranch = env.GERRIT_BRANCH ? env.GERRIT_BRANCH - '_next' : env.GIT_TARGET_BRANCH - '_next'
+def src = library("pipeline-library@$stableBranch")
+// Enabling git environment variables
+gitVars()
 Map getProject(String path, String projectName) {
     Map projectDetails = [:]
     String data = readFile(path)
@@ -86,10 +90,6 @@ pipeline {
                         '''
                     }
                     if (TEST_SUITE == 'promote' && !JOB_BASE_NAME.startsWith('staging')) {
-                        def stableBranch = env.GERRIT_BRANCH ? env.GERRIT_BRANCH - '_next' : env.GIT_TARGET_BRANCH - '_next'
-                        def src = library("pipeline-library@$stableBranch")
-                        // Enabling git environment variables
-                        gitVars()
                         def habanalabsConstants = src.ai.habanalabs.jenkins.Constants.new()
                         Boolean isPresubmitRun = (env.TRIGGER_BUILD.startsWith('Build_') || env.TRIGGER_BUILD.startsWith('staging_Build_')) ? true : false
                         String tarballName = generateTarballName(
@@ -112,23 +112,18 @@ pipeline {
                         branch = projectDetails.revision
                     }
                     if (env.COMPONENT_GITHUB_ORG){
-                        sh script: """
-                            git clone git@github.com:${env.COMPONENT_GITHUB_ORG}/Megatron-LM-fork.git
-                        """
+                        def gitUtils = src.ai.habanalabs.jenkins.GitUtils.new()
+                            gitUtils.checkoutProject(
+                                project: "Megatron-LM-fork",
+                                branch: branch,
+                                githubOrg: env.COMPONENT_GITHUB_ORG,
+                        )
                     } else {
                         sh script: """
                             ssh-keyscan -p29418 -H gerrit.habana-labs.com >> ~/.ssh/known_hosts
                             chmod 600 ~/.ssh/known_hosts
                             git clone ssh://${SCM_USERNAME}@gerrit.habana-labs.com:29418/Megatron-LM-fork.git
                         """
-                    }
-                    sh script: """
-                        git config --global --add safe.directory \$(pwd)
-                        cd Megatron-LM-fork
-                        git checkout ${branch}
-                    """
-                    if (env.GERRIT_REFSPEC != "" && env.GERRIT_PATCHSET_REVISION != "" && env.GIT_PROJECT == "Megatron-LM-fork"){
-                        sh "cd Megatron-LM-fork && git fetch ssh://${SCM_USERNAME}@gerrit.habana-labs.com:29418/Megatron-LM-fork ${env.GERRIT_REFSPEC} && git checkout FETCH_HEAD"
                     }
                 }
             }
