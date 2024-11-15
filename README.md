@@ -89,6 +89,8 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
 
 
 # Changelog
+## 1.19.0
+- Added LLaMA 3.1 support and set as default.
 ## 1.18.0
  - Initial release.
 
