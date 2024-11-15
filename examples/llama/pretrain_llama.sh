@@ -363,6 +363,10 @@ if [[ "${SEQ_PARALLEL}" -eq 1 ]]; then
     CMD="${CMD} --sequence-parallel"
 fi
 
+if [[ "${USE_FUSED_SDPA}" = "1" || "${USE_FUSED_SDPA_WITH_RECOMPUTE}" = "1" ]]; then
+    CMD="${CMD} --no-create-attention-mask-in-dataloader"
+fi
+
 if [[ "${SKIP_TRAIN}" -eq 1 ]]; then
     CMD="${CMD} --skip-train"
 fi
