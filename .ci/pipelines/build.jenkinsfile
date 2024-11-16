@@ -8,7 +8,23 @@ gitVars()
 // Run build on KubeVirt VM
 env.IS_K8S_VM_NODE = true
 
+def preBuildStages = [
+    'Check for file changes': { util ->
+        util.runShellCommandWrapper(
+            """ #!/bin/bash -l
+                cd \${MEGATRON_LM_ROOT}
+                "\${MEGATRON_LM_ROOT}/tools/autoformat.sh"
+                exit_code=\$?
+                if [ \$exit_code -ne 0 ]; then
+                    echo "FAILED with exit code \$exit_code"
+                    exit 1
+                fi
+        """)
+    }
+]
+
 genericBuilder(
     src: src,
+    preBuildStages: preBuildStages,
     manifest: manifest
 )
