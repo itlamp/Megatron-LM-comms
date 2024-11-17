@@ -25,6 +25,6 @@ def preBuildStages = [
 
 genericBuilder(
     src: src,
-    preBuildStages: preBuildStages,
+    // preBuildStages: preBuildStages,
     manifest: manifest
 )
