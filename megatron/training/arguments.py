@@ -1430,6 +1430,10 @@ def _add_checkpointing_args(parser):
                             ' Check StrictHandling docs for flags meaning.'
                             ' NOTE: This flag controls only distributed checkpoint'
                             ' load from storage, not loading state dict into the model.')
+    group.add_argument('--no-load-strict', action='store_false', 
+                       dest='load_strict',
+                       help='Load checkpoint with flexible constraints (disable '
+                            'strict mode).')
     group.add_argument('--verify-checkpoint', action='store_true',
                        help='Run verification on saved checkpoint.')
     group.add_argument("--verify-checkpoint-model-type", default='LLAMA', type=str,
