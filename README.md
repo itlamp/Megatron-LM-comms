@@ -90,7 +90,8 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
 
 # Changelog
 ## 1.19.0
-- Added LLaMA 3.1 support and set as default.
+ - Added LLaMA 3.1 support and set as default.
+ - Added Megatron-LM to Hugging Face LLaMA checkpoint conversion support. Usage example is available [here](./tools/checkpoint/README.md#llama-convert-megatron-lm-to-hugging-face-checkpoint).
 ## 1.18.0
  - Initial release.
 
