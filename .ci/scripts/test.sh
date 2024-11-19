@@ -1,7 +1,11 @@
 #!/usr/bin/bash
 
+__check_megatron_lm_linters_deps(){
+     sudo python3 -m pip install -r ${MEGATRON_LM_ROOT}/.ci/requirements/requirements.txt
+}
+
 run_habana_megatron_lm_linters(){
-    sudo python3 -m pip install -r ${MEGATRON_LM_ROOT}/.ci/requirements/requirements.txt
+    __check_megatron_lm_linters_deps
     tox -e ALL -c ${MEGATRON_LM_ROOT}/.ci/scripts/tox_script/tox.ini
     __linters_status=$?
     if [ $__linters_status -ne 0 ]; then

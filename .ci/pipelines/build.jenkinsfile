@@ -12,8 +12,10 @@ def preBuildStages = [
     'Check for file changes': { util ->
         util.runShellCommandWrapper(
             """ #!/bin/bash -l
+                __check_megatron_lm_linters_deps
+
                 cd \${MEGATRON_LM_ROOT}
-                "\${MEGATRON_LM_ROOT}/tools/autoformat.sh"
+                CHECK_ONLY=true "\${MEGATRON_LM_ROOT}/tools/autoformat.sh"
                 exit_code=\$?
                 if [ \$exit_code -ne 0 ]; then
                     echo "FAILED with exit code \$exit_code"
@@ -25,6 +27,6 @@ def preBuildStages = [
 
 genericBuilder(
     src: src,
-    // preBuildStages: preBuildStages,
+    preBuildStages: preBuildStages,
     manifest: manifest
 )
