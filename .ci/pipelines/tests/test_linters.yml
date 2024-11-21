@@ -13,7 +13,6 @@ common:
   dependencies:
   envVars:
     WORKSPACE: "${PWD}"
-  preTestStages:
   postTestStages:
     Check dmesg:
       command: collect_runtime_logs

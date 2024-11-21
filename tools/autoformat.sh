@@ -6,7 +6,7 @@ set -euox pipefail
 
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 CHECK_ONLY=${CHECK_ONLY:-false}
-CHANGED_FILES=$(git diff --name-only --diff-filter=d --merge-base origin/master_next megatron/core | grep '\.py$' || true)
+CHANGED_FILES=$(git diff --name-only --diff-filter=d --merge-base $(git remote)/master_next megatron/core | grep '\.py$' || true)
 ADDITIONAL_ARGS=""
 ADDITIONAL_BLACK_ARGS=""
 

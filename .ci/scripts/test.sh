@@ -6,6 +6,12 @@ __check_megatron_lm_linters_deps(){
 
 run_habana_megatron_lm_linters(){
     __check_megatron_lm_linters_deps
+
+    export BASE_REF='HEAD^'
+    if [ ! -z ${GIT_TARGET_BRANCH} ]; then
+        pushd ${MEGATRON_LM_ROOT} && BASE_REF="$(git remote)/${GIT_TARGET_BRANCH}" && popd
+    fi
+
     tox -e ALL -c ${MEGATRON_LM_ROOT}/.ci/scripts/tox_script/tox.ini
     __linters_status=$?
     if [ $__linters_status -ne 0 ]; then
