@@ -1,3 +1,5 @@
+# Copyright (C) 2024 Intel Corporation
+
 from pathlib import Path
 from unittest import mock
 

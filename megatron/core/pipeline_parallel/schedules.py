@@ -1,4 +1,4 @@
-# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company
+# Copyright (C) 2024 Intel Corporation
 # Copyright (c) 2022, NVIDIA CORPORATION. All rights reserved.
 
 import contextlib
@@ -11,6 +11,7 @@ from megatron.core import parallel_state
 from megatron.core.aux_loss import AuxLossAutoScaler
 from megatron.core.enums import ModelType
 from megatron.core.pipeline_parallel import p2p_communication
+from megatron.core.transformer.moe.router import MoEAuxLossAutoScaler
 from megatron.core.utils import (
     drain_embedding_wgrad_compute,
     get_attr_wrapped_model,
@@ -290,8 +291,9 @@ def forward_step(
     if config.timers is not None:
         config.timers('forward-compute').stop()
 
-    # Set the loss scale for the auxiliary loss of the MoE layer / Attention .
-    # Since we use a trick to do backward on the auxiliary loss, we need to set the scale explicitly.
+    # Set the loss scale for the auxiliary loss of the MoE layer / Attention.
+    # Since we use a trick to do backward on the auxiliary loss, we need to set the scale
+    # explicitly.
     use_moe_aux_loss_scaler = (
         hasattr(config, 'num_moe_experts') and config.num_moe_experts is not None
     )
@@ -306,7 +308,10 @@ def forward_step(
             else torch.tensor(1.0)
         )
         # Set the loss scale
-        AuxLossAutoScaler.set_loss_scale(loss_scale / num_microbatches)
+        if use_moe_aux_loss_scaler:
+            MoEAuxLossAutoScaler.set_loss_scale(loss_scale / num_microbatches)
+        else:
+            AuxLossAutoScaler.set_loss_scale(loss_scale / num_microbatches)
 
     # If T5 model (or other model with encoder and decoder)
     # and in decoder stack, then send encoder_hidden_state
