@@ -90,6 +90,20 @@ def parse_args(extra_args_provider=None, ignore_unknown_args=False):
     args.rank = int(os.getenv('RANK', '0'))
     args.world_size = int(os.getenv("WORLD_SIZE", '1'))
 
+    # Handle the fp8-coverage args
+    def fp8_coverage_array_to_dict(arr):
+        result = {}
+        for item in arr:
+            assert '=' in item
+            key, value = item.split('=', 1)
+            assert value.lower() in ["true", "false"]
+            result[key] = value.lower() == "true"
+        return result
+
+    args.fp8_coverage = fp8_coverage_array_to_dict(args.fp8_coverage)
+    assert "mlp_row_parallel" in args.fp8_coverage
+    assert "attention" in args.fp8_coverage
+
     return args
 
 
@@ -717,9 +731,8 @@ def _add_transformer_engine_args(parser):
     group.add_argument('--fp8-amax-reduce', action='store_true', default=False,
                        help='Sync amax between workers',
                        dest='fp8_amax_reduce')
-    group.add_argument('--fp8-coverage', default='default',
-                       choices=['default', 'hp_mlp_row_parallel'],
-                       help='Select default (full) or selective options for fp8 model conversion.')
+    group.add_argument('--fp8-coverage', nargs='+', type=str, default=["mlp_row_parallel=True", "attention=True"],
+                       help='Select options for fp8 model conversion: [mlp_row_parallel, attention]')
 
     return parser
 

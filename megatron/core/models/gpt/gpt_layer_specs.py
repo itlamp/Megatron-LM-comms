@@ -62,7 +62,7 @@ def get_gpt_layer_with_transformer_engine_spec(
     moe_grouped_gemm: bool = False,
     qk_layernorm: bool = False,
     enable_fsdpa: bool = False,
-    fp8_coverage: str = "default",
+    fp8_coverage: dict = {},
 ) -> ModuleSpec:
     mlp = _get_mlp_module_spec(
         use_te=True, num_experts=num_experts, moe_grouped_gemm=moe_grouped_gemm, fp8_coverage=fp8_coverage,
@@ -74,7 +74,7 @@ def get_gpt_layer_with_transformer_engine_spec(
             from intel_transformer_engine.utils import is_gaudi3
         except:
             from habana_transformer_engine.utils import is_gaudi3
-        if is_gaudi3() and enable_fsdpa:
+        if is_gaudi3() and enable_fsdpa and fp8_coverage.get('attention', True):
             core_attention_class = IntelTEDotProductAttention
         elif enable_fsdpa:
             core_attention_class = FusedDotProductAttention
@@ -169,7 +169,7 @@ def get_gpt_layer_local_spec(
 
 # Helper function to get module spec for MLP/MoE
 def _get_mlp_module_spec(
-    use_te: bool = True, num_experts: int = None, moe_grouped_gemm: bool = False, fp8_coverage: str = "default"
+    use_te: bool = True, num_experts: int = None, moe_grouped_gemm: bool = False, fp8_coverage: dict = {}
 ) -> ModuleSpec:
     if num_experts is None:
         # Dense MLP w/ or w/o TE modules.
@@ -179,7 +179,7 @@ def _get_mlp_module_spec(
                 linear_fc2 = TERowParallelLinear
             else:
                 linear_fc1 = IntelTEColumnParallelLinear
-                linear_fc2 = RowParallelLinear if fp8_coverage == "hp_mlp_row_parallel" else IntelTERowParallelLinear
+                linear_fc2 = IntelTERowParallelLinear if fp8_coverage.get('mlp_row_parallel', True) else RowParallelLinear
         else:
             linear_fc1 = ColumnParallelLinear
             linear_fc2 = RowParallelLinear
