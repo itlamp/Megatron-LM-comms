@@ -47,11 +47,16 @@ run_megatron_lm_unit_tests()
         unit_test_report_file="mlm_unit_test_report_lazy.csv.log"
     elif [ "$execution_mode" = "eager" ]; then
         export PT_HPU_LAZY_MODE=0
+        export TORCH_DEVICE_BACKEND_AUTOLOAD=0
         echo "*********** Running MLM unit tests in eager mode ***********"
         unit_test_report_file="mlm_unit_test_report_eager.csv.log"
     fi
 
+    echo "################ Environment variables ################"
+    printenv
+    echo "################ ################ ################"
     echo "Output directory $out_dir"
+    result=0
     echo "Switching to Megatron LM Root $mlm_root_dir"
     cd $mlm_root_dir
     if [[ -z $out_dir ]]; then
@@ -68,7 +73,7 @@ run_megatron_lm_unit_tests()
             file_report_name=${mlm_sub_dir//'/'/'_'}
             xml_report="${out_dir}/${mlm_sub_dir_name}.xml"
             #set -o xtrace
-            PT_HPU_GPU_MIGRATION=1 torchrun --nproc-per-node 8 --local_ranks_filter=0  -m pytest -v tests/unit_tests/${mlm_sub_dir_name} --junitxml=${xml_report} \
+            PT_HPU_GPU_MIGRATION=1 torchrun --nproc-per-node 8 --local_ranks_filter=0  -m pytest -vs tests/unit_tests/${mlm_sub_dir_name} --junitxml=${xml_report} \
             -rX -v -o junit_suite_name=${mlm_sub_dir_name}
             return_code=$?
             if [ $return_code -ne 0 ]; then
@@ -89,7 +94,7 @@ run_megatron_lm_unit_tests()
             fi
             basename="${mlm_test_file%.*}"
             xml_report="${out_dir}/${mlm_test_file}.xml"
-            PT_HPU_GPU_MIGRATION=1 torchrun --nproc-per-node 8 --local_ranks_filter=0  -m pytest -v tests/unit_tests/${mlm_test_file} --junitxml=${xml_report} \
+            PT_HPU_GPU_MIGRATION=1 torchrun --nproc-per-node 8 --local_ranks_filter=0  -m pytest -vs tests/unit_tests/${mlm_test_file} --junitxml=${xml_report} \
             -rX -v -o junit_suite_name=${basename}
             return_code=$?
             if [ $return_code -ne 0 ]; then
