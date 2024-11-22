@@ -107,9 +107,6 @@ unit_tests_to_deselect = {
     'https://jira.habana-labs.com/browse/SW-206561':[
         'tests/unit_tests/test_utils.py::test_straggler_detector',
     ],
-    'https://jira.habana-labs.com/browse/SW-206562' : [
-        'tests/unit_tests/fusions/test_torch_softmax.py::TestTorchSoftmax::test_causal_mask_equal_scores',
-    ],
     'https://jira.habana-labs.com/browse/SW-208138' : [
         'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_allgather_dispatcher[8-1-1]',
         'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_allgather_dispatcher[4-2-1]',
