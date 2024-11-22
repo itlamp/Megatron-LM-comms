@@ -1860,6 +1860,10 @@ def _add_moe_args(parser):
                        help="The type of token dispatcher to use. The default is 'allgather'. Options are 'allgather', 'alltoall' and 'alltoall_seq'. We recommend using 'alltoall' when applying expert parallelism. For more information, please refer to the documentation in core/moe/README.")
     group.add_argument('--moe-per-layer-logging', action='store_true',
                        help='Enable per-layer logging for MoE, currently supports auxiliary loss and z loss.')
+    group.add_argument('--moe-token-distribution-logging', action='store_true',
+                       help='Enable token distribution logging for MoE.')
+    group.add_argument('--moe-token-distribution-logging-interval', type=int, default=50,
+                       help='Interval for token distribution logging.')
     # Token dropping arguments
     group.add_argument('--moe-expert-capacity-factor', type=float, default=None,
                        help='The capacity factor for each expert, None means no token will be dropped.')

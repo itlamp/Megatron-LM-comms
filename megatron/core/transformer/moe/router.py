@@ -20,6 +20,7 @@ from megatron.core.transformer.moe.capacity_bins import CapacityBins
 from megatron.core.transformer.moe.moe_utils import (
     MoEAuxLossAutoScaler,
     save_to_aux_losses_tracker,
+    save_token_distribution_tracker,
     sinkhorn,
     switch_load_balancing_loss_func,
     topk_softmax_with_capacity,
@@ -184,6 +185,16 @@ class TopKRouter(Router):
             # Apply load balancing loss
             scores = torch.softmax(logits, dim=-1, dtype=torch.float32)
             probs = self.apply_load_balancing_loss(scores, tokens_per_expert, activation=probs)
+            # In case we are checkpointing we want to store token distribution only once
+            if torch.is_grad_enabled():
+                save_token_distribution_tracker(
+                    'token_distribution',
+                    tokens_per_expert,
+                    self.layer_number,
+                    self.config.num_layers,
+                    parallel_state.get_data_parallel_group(),
+                )
+
         return probs, indices
 
     def apply_load_balancing_loss(

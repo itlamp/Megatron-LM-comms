@@ -2,9 +2,11 @@
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
 import math
-from typing import OrderedDict, Union
+from typing import Any, OrderedDict, Union
 
 import torch
+import torch.distributed
+from torch import Tensor
 
 from megatron.core import parallel_state
 from megatron.core.aux_loss import aux_losses_tracker_save, aux_losses_tracker_track_metrics
@@ -520,6 +522,127 @@ def track_moe_metrics(
         per_layer_logging,
         per_layer_prefix='moe/',
     )
+
+
+def save_token_distribution_tracker(
+    name: str,
+    tokens_per_expert: torch.Tensor,
+    layer_number: int,
+    num_layers: int,
+    reduce_group: torch.distributed.ProcessGroup = None,
+):
+    """Save the token distribution for logging.
+    Args:
+        name (str): The name of the token distribution.
+        tokens_per_expert (torch.Tensor): Token distribution tensor.
+        layer_number (int): Layer index of the token distribution.
+        num_layers (int): The number of total layers.
+        reduce_group (torch.distributed.ProcessGroup): The group for reducing the loss.
+    """
+    # Skip token distribution logging if layer_number is None.
+    if layer_number is None:
+        return
+
+    tracker = parallel_state.get_moe_token_distribution_logging_tracker()
+    if name not in tracker:
+        tracker[name] = {}
+        values_shape = (num_layers, tokens_per_expert.size(-1))
+        tracker[name]['values'] = torch.zeros(
+            values_shape, device=tokens_per_expert.device, dtype=tokens_per_expert.dtype
+        )
+    tracker[name]['values'][layer_number - 1] += tokens_per_expert.clone().detach()
+    tracker[name]['reduce_group'] = reduce_group
+
+
+def generate_per_layer_token_distribution(history: list[Tensor]) -> list[Tensor]:
+    # history: List[Tensor[num_layers, num_experts]]
+    if not history:
+        return []
+    num_layers = history[0].size(0)
+    per_layer_token_distribution = []
+    for i in range(num_layers):
+        tokens_per_expert = torch.stack([history[j][i] for j in range(len(history))], dim=0)
+        per_layer_token_distribution.append(tokens_per_expert)
+
+    return per_layer_token_distribution
+
+
+def generate_token_distribution_log(name: str, per_layer_token_distribution: list[Tensor]) -> str:
+    from tabulate import tabulate
+
+    console_log = f'{name}:\n'
+    for layer, tokens_per_expert in enumerate(per_layer_token_distribution):
+        console_log += f'Layer {layer + 1}:\n'
+        console_log += tabulate(
+            tokens_per_expert.tolist(),
+            headers=[f'Expert {i}' for i in range(tokens_per_expert.size(1))],
+            tablefmt='github',
+        )
+        console_log += '\n'
+    return console_log
+
+
+def write_token_distribution_plot(
+    name: str, per_layer_token_distribution: list[Tensor], writer: Any, iteration: int
+):
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+
+    for layer, tokens_per_expert in enumerate(per_layer_token_distribution):
+        tokens_per_expert = (tokens_per_expert - tokens_per_expert.min()) / (
+            tokens_per_expert.max() - tokens_per_expert.min()
+        )
+        figure_name = f'{name}_layer_{layer}'
+        plt.figure(figsize=(10, 6))
+        sns.heatmap(tokens_per_expert.numpy(), annot=False, cmap='Blues')
+        plt.title(figure_name)
+        plt.xlabel('Experts')
+        figure = plt.gcf()
+        writer.add_figure(figure_name, figure, iteration)
+        plt.close(figure)
+
+
+def track_moe_token_distribution_metrics(
+    report_token_distribution_flag: bool,
+    iteration: int,
+    writer: Any,
+) -> str:
+    tracker = parallel_state.get_moe_token_distribution_logging_tracker()
+
+    # reduce values
+    for name in tracker:
+        if tracker[name].get('reduce_group') is not None:
+            torch.distributed.all_reduce(
+                tracker[name]['values'],
+                torch.distributed.ReduceOp.SUM,
+                group=tracker[name].get('reduce_group'),
+            )
+
+    # save history
+    for name in tracker:
+        if 'history' not in tracker[name]:
+            tracker[name]['history'] = []
+    for name in tracker:
+        values = tracker[name]['values'].cpu()
+        tracker[name]['history'].append(values)
+    console_log = ''
+    if report_token_distribution_flag:
+        for name in tracker:
+            per_layer_token_distribution = generate_per_layer_token_distribution(
+                tracker[name]['history']
+            )
+            console_log += generate_token_distribution_log(name, per_layer_token_distribution)
+            if writer is not None:
+                write_token_distribution_plot(name, per_layer_token_distribution, writer, iteration)
+            # clear history
+            tracker[name]['history'] = []
+
+    # clear values, keep history
+    for name in tracker:
+        tracker[name]["values"].zero_()
+        tracker[name]["reduce_group"] = None
+
+    return console_log
 
 
 class moe_gather(torch.autograd.Function):

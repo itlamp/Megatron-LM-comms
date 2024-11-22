@@ -91,5 +91,26 @@ must be shared and accessible across all nodes and launchers when running traini
   HL_NUM_NODES=1 HL_DP=2 HL_TP=4 examples/mixtral/pretrain_mixtral.sh
   ```
 
+## Analysis of token distribution among experts
+Use `HL_MOE_TOKEN_DISTRIBUTION_LOGGING=1` to enable token distribution logging (by default disabled). To modify the log interval,
+use `HL_MOE_TOKEN_DISTRIBUTION_LOGGING_INTERVAL=your_desired_value` (the default is 50). Logger produces the following table to the console:
+```
+|   Expert 0 |   Expert 1 |   Expert 2 |   Expert 3 |   Expert 4 |   Expert 5 |   Expert 6 |   Expert 7 |
+|------------|------------|------------|------------|------------|------------|------------|------------|
+|         48 |         76 |       3120 |      13952 |        249 |      15104 |        191 |         15 |
+|        193 |        220 |      10112 |      13696 |        444 |       7360 |        664 |         43 |
+|         77 |        241 |      13440 |      14016 |        364 |       4000 |        660 |         20 |
+|        106 |       1312 |      10880 |      13760 |       2256 |       3888 |        560 |         18 |
+```
+Single row represents results accumulated from all micro-batches, so they should sum to approx.: `seq_len * topk * gbs`.
+If there are more than one layer, table for each of them will be provided. Token distribution is also present in a form of heatmap in tensorboard logs.
+Validated configs:
+* DP+TP+SP
+* DP+TP+SP+allgather+ExTP
+* DP+EP
+* DP+EP+allgather+ExTP
+
+Pipeline parallelism (PP) was not validated, therefore it may not work correctly.
+
 # Known Issues
 * Only scripts and configurations mentioned in this README are supported and verified.

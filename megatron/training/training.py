@@ -44,7 +44,7 @@ from megatron.training.optimizer_param_scheduler import OptimizerParamScheduler
 from megatron.legacy.data.data_samplers import build_pretraining_data_loader
 from megatron.core.transformer.dot_product_attention import track_attention_z_loss_metrics
 from megatron.core.transformer.moe.moe_layer import MoELayer
-from megatron.core.transformer.moe.moe_utils import track_moe_metrics, optimize_moe_capacity
+from megatron.core.transformer.moe.moe_utils import track_moe_metrics, track_moe_token_distribution_metrics, optimize_moe_capacity
 from megatron.core.transformer.moe.router import TopKRouter
 from megatron.core.pipeline_parallel import get_forward_backward_func
 from megatron.core.num_microbatches_calculator import (
@@ -853,6 +853,11 @@ def training_log(loss_dict, total_loss_dict, learning_rate, decoupled_learning_r
     if args.num_experts is not None:
         moe_loss_scale = 1 / get_num_microbatches()
         track_moe_metrics(moe_loss_scale, iteration, writer, wandb_writer, total_loss_dict, args.moe_per_layer_logging)
+        if args.moe_token_distribution_logging:
+            report_token_distribution = iteration % args.moe_token_distribution_logging_interval == 0
+            console_log = track_moe_token_distribution_metrics(report_token_distribution, iteration, writer)
+            if console_log:
+                print_rank_last(console_log)
 
     if args.attention_z_loss_coeff > 0.0:
         z_loss_scale = 1 / get_num_microbatches()

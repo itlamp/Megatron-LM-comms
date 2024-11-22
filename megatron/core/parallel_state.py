@@ -92,6 +92,9 @@ _GLOBAL_MEMORY_BUFFER = None
 # MOE logging
 _MOE_LAYER_WISE_LOGGING_TRACKER = {}
 
+# MOE token distribution logging
+_MOE_TOKEN_DISTRIBUTION_LOGGING_TRACKER = {}
+
 # Attention z-loss logging
 _ATTENTION_Z_LOSS_LOGGING_TRACKER = {}
 
@@ -1295,6 +1298,12 @@ def get_moe_layer_wise_logging_tracker():
     """Return the moe layer wise tracker."""
     global _MOE_LAYER_WISE_LOGGING_TRACKER
     return _MOE_LAYER_WISE_LOGGING_TRACKER
+
+
+def get_moe_token_distribution_logging_tracker():
+    """Return the moe token distribution tracker."""
+    global _MOE_TOKEN_DISTRIBUTION_LOGGING_TRACKER
+    return _MOE_TOKEN_DISTRIBUTION_LOGGING_TRACKER
 
 
 def get_attention_z_loss_tracker():
