@@ -26,12 +26,14 @@
 
 ### Token Dispatch Mechanism
 
-- Dropless / No token drop.
-- Token drop and padding.
+- Dropless / No token drop
+- Token drop and padding
+- Capacity bins
 
 ### Ease of use
 - Checkpoint converter (coming soon)
 - Per-layer logging
+- Per-layer token-per-expert distribution tracking tool
 
 ## Upcoming features
 
@@ -44,6 +46,7 @@
 - Fused Sinkhorn Kernel
 - Context Parallel with MoE
 - FP8 training support
+- AllGather dispatcher support for capacity bins
 
 # User Guide
 
@@ -67,6 +70,24 @@
 | --moe-layer-recompute | Enable activation checkpointing for moe_layer, should be used when memory is not sufficient. |
 | --moe-extended-tp | (Experimental) Alternative parallelization strategy for expert parallelism. Instead of distributing experts across *expert_model_parallel_size*, each expert is sharded along extendended tensor parallel domain (tensor_model_paralle_size * expert_model_parallel_size). It avoids the load balancing problem with MOE training. Only available with `--moe-token-dispatcher-type allgather`. |
 
+### Capacity Bins - performance optimization in dropless scenario
+
+In addition, Capacity Bins functionality is enabled for Mixtral.
+Capacity bins provide a performance-efficient solution for managing dynamic workloads in Mixture of Expert (MoE) layers.
+Expert capacity values are limited to a predefined set of values defined by bins. The bins are automatically optimized
+at specified intervals based on the usage frequencies of previous bins. Using capacity bins ensures no tokens are dropped
+and reduces padding compared to using `--moe-expert-capacity-factor num_experts/topk`. To enable capacity bins,
+set the `--moe-capacity-bins-num` parameter. The recommended configuration is to set `--moe-capacity-bins-num` to 10
+while keeping other parameters at their default values. Currently, capacity bins functionality is supported only
+with the `AllToAll` token dispatcher.
+
+| Item | Description |
+| --- | --- |
+| moe-capacity-bins-num | Size of fixed set of expert capacity values. Default is 0. |
+| moe-capacity-bins-base | Exponential base for initialization of capacity bins. Bins are generated with exponential growing bins width. Bins that are closer to the start are smaller and thus have less extra non-required capacity. Default is 1.5. |
+| moe-capacity-bins-alignment | Every capacity bin value (initialized or optimized) will be a multiple of this alignment. Default is 64. |
+| moe-capacity-bins-oprimize-interval | Steps interval for auto-optimization of MoE capacity bins. Default is 300. |
+| moe-capacity-bins-oprimize-max-group | Maximum group size of adjacent MoE gates that their capacity bins are optimized jointly. Default is 4. |
 
 ## Usage
 
@@ -94,6 +115,12 @@ To enable the token drop mechanism, such as GShard and SwitchTransformer, includ
 ```python
 --moe-expert-capacity-factor 1.0
 --moe-pad-expert-input-to-capacity # Optional
+```
+
+To use a fixed set of capacity values instead of capacity factor, run:
+
+```python
+--moe-capacity-bins-num 10
 ```
 
 The following figure illustrates differenting dropping strategies in MCore:

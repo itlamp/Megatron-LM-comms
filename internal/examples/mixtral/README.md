@@ -43,6 +43,7 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
 * Install the required packages using pip:
   ```bash
   pip install -r megatron/core/requirements.txt
+  pip install -r examples/mixtral/requirements.txt
   ```
 
 * To run training on more than 128 cards, apply the below configuration changes:
@@ -81,17 +82,66 @@ The same applies to `HL_CHECKPOINTS_DIR`, `HL_TENSORBOARD_DIR` and `HL_KILL_SWIT
 If `HL_DATA_DIR_ROOT` is not writable, then `HL_CACHE_PATH` must be set to a writable location and
 must be shared and accessible across all nodes and launchers when running training on more than 8 cards.
 
+### Mixtral Training and Examples
+* Training of Mixtral is based on https://arxiv.org/abs/2401.04088
 
-# Mixtral Training and Examples
-* Training of Mixtral is based on https://arxiv.org/pdf/2401.04088
+### Multi-Card Training Examples
+Configure the following for the Mixtral examples below:
+* Set the correct path for `HL_DATA_DIR_ROOT`.
+* Set the correct values for `HL_TOKENIZER_TYPE` and `HL_DATA_FILE_PREFIX`.
+* Add `HL_DATA_CACHE_DIR` and/or `HL_TOKENIZER_MODEL` if necessary.
 
-## Multi-Card Training Examples
-* Run Mixtral-8x7b on 8 HPUs with BF16 precision:
+Refer to [training script settings](#training-script-settings) for details.
+
+* Run Mixtral 8x7b on 8 HPUs, Lazy mode, with BF16 precision, sequence length 32k:
   ```
-  HL_NUM_NODES=1 HL_DP=2 HL_TP=4 examples/mixtral/pretrain_mixtral.sh
+  HL_TOKEN_DISPATCHER_TYPE='alltoall' \
+  HL_DIST_OPTIMIZER=1 \
+  HL_MOE_NUM_CAPACITY_BINS=10 \
+  HL_NUM_NODES=1 \
+  HL_DP=1 \
+  HL_TP=8 \
+  HL_MOE_EP=1 \
+  HL_SEQ_PARALLEL=1 \
+  HL_CKP_ACT=3 \
+  HL_USE_FUSED_SDPA_WITH_RECOMPUTE=1 \
+  $MEGATRON_LM_ROOT/examples/mixtral/pretrain_mixtral.sh
   ```
 
-## Analysis of token distribution among experts
+* Run Mixtral 8x7b on 32 HPUs, Lazy mode, with BF16 precision, sequence length 32k:
+  ```
+  HL_HOSTSFILE=$MEGATRON_LM_ROOT/examples/hostsfile \
+  HL_TOKEN_DISPATCHER_TYPE='alltoall' \
+  HL_DIST_OPTIMIZER=1 \
+  HL_MOE_NUM_CAPACITY_BINS=10 \
+  HL_NUM_NODES=4 \
+  HL_DP=4 \
+  HL_TP=8 \
+  HL_MOE_EP=1 \
+  HL_SEQ_PARALLEL=1 \
+  HL_CKP_ACT=3 \
+  HL_USE_FUSED_SDPA_WITH_RECOMPUTE=1 \
+  $MEGATRON_LM_ROOT/examples/mixtral/pretrain_mixtral.sh
+  ```
+
+* Run Mixtral 8x7b on 32 HPUs, Lazy mode, with FP8 precision, sequence length 32k:
+  ```
+  HL_FP8=1 \
+  HL_HOSTSFILE=$MEGATRON_LM_ROOT/examples/hostsfile \
+  HL_TOKEN_DISPATCHER_TYPE='alltoall' \
+  HL_DIST_OPTIMIZER=1 \
+  HL_MOE_NUM_CAPACITY_BINS=10 \
+  HL_NUM_NODES=4 \
+  HL_DP=4 \
+  HL_TP=8 \
+  HL_MOE_EP=1 \
+  HL_SEQ_PARALLEL=1 \
+  HL_CKP_ACT=3 \
+  HL_USE_FUSED_SDPA_WITH_RECOMPUTE=1 \
+  $MEGATRON_LM_ROOT/examples/mixtral/pretrain_mixtral.sh
+  ```
+
+### Analysis of token distribution among experts
 Use `HL_MOE_TOKEN_DISTRIBUTION_LOGGING=1` to enable token distribution logging (by default disabled). To modify the log interval,
 use `HL_MOE_TOKEN_DISTRIBUTION_LOGGING_INTERVAL=your_desired_value` (the default is 50). Logger produces the following table to the console:
 ```
@@ -111,6 +161,11 @@ Validated configs:
 * DP+EP+allgather+ExTP
 
 Pipeline parallelism (PP) was not validated, therefore it may not work correctly.
+
+# Supported Configuration
+| Validated on  | Intel Gaudi Software Version | PyTorch Version | Mode     |
+|---------------|------------------------------|-----------------|----------|
+| Gaudi 2       | 1.19.0                       | 2.5.1           | Training |
 
 # Known Issues
 * Only scripts and configurations mentioned in this README are supported and verified.
