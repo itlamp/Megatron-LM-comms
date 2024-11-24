@@ -1,3 +1,4 @@
+# Copyright (C) 2024 Intel Corporation
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
 import logging
@@ -158,7 +159,7 @@ class DistributedDataParallel(MegatronModule):
                 expert_gradient_scaling_factor = 1.0 / data_parallel_world_size
 
         # Allocate the param+grad buffers for dense params' grads.
-        self.buffers = allocate_buffers_for_parameters(
+        self.dense_buffers = allocate_buffers_for_parameters(
             dense_params,
             parallel_state.get_data_parallel_group(with_context_parallel=True),
             gradient_scaling_factor=gradient_scaling_factor,
@@ -234,12 +235,12 @@ class DistributedDataParallel(MegatronModule):
         """
         Context manager that turns off gradient synchronization.
         """
-        for buffer in self.buffers + self.expert_parallel_buffers:
+        for buffer in self.dense_buffers + self.expert_parallel_buffers:
             buffer.is_last_microbatch = False
         try:
             yield
         finally:
-            for buffer in self.buffers + self.expert_parallel_buffers:
+            for buffer in self.dense_buffers + self.expert_parallel_buffers:
                 buffer.is_last_microbatch = True
 
     def start_grad_sync(self, *unused):
@@ -251,12 +252,12 @@ class DistributedDataParallel(MegatronModule):
         calls. When overlap_grad_reduce is set to False, calls synchronous
         communication ops.
         """
-        for buffer in self.buffers + self.expert_parallel_buffers:
+        for buffer in self.dense_buffers + self.expert_parallel_buffers:
             buffer.start_grad_sync()
 
     def scale_gradients(self, scaling_factor: float) -> None:
         """Scale all gradients inside the buffers by `scaling_factor`."""
-        for buffer in self.buffers + self.expert_parallel_buffers:
+        for buffer in self.dense_buffers + self.expert_parallel_buffers:
             buffer.scale_gradients(scaling_factor)
 
     def finish_grad_sync(self):
@@ -268,7 +269,7 @@ class DistributedDataParallel(MegatronModule):
         calls to complete. When overlap_grad_reduce is set to False, calls synchronous
         communication ops.
         """
-        for buffer in self.buffers + self.expert_parallel_buffers:
+        for buffer in self.dense_buffers + self.expert_parallel_buffers:
             buffer.finish_grad_sync()
 
     def zero_grad_buffer(self):
@@ -279,7 +280,7 @@ class DistributedDataParallel(MegatronModule):
         for param in self.module.parameters():
             if param.requires_grad:
                 param.grad_added_to_main_grad = False
-        for buffer in self.buffers + self.expert_parallel_buffers:
+        for buffer in self.dense_buffers + self.expert_parallel_buffers:
             buffer.reset()
 
     def broadcast_params(self):
