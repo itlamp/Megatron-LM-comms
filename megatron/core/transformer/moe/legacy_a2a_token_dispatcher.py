@@ -1,4 +1,3 @@
-# Copyright (C) 2024 Intel Corporation
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
 from typing import List, Optional, Tuple

@@ -1,5 +1,3 @@
-# Copyright (C) 2024 Intel Corporation
-
 from megatron.core.tensor_parallel import mappings
 from tests.unit_tests.test_utilities import Utils
 import torch
