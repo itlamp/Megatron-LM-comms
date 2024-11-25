@@ -1,4 +1,4 @@
-# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
+# Copyright (C) 2024 Intel Corporation
 # Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 
 import sys
@@ -233,7 +233,7 @@ class TestSpecCustomization:
                 ModuleSpec(module=TransformerLayer, submodules=layer_local_spec.submodules)
             ]
             * transformer_config.num_layers,
-            layer_norm=TENorm,
+            layer_norm=TENorm if HAVE_TE else IntelTENorm,
         )
         # make sure the model init conditions are identical
         model_parallel_cuda_manual_seed(123)

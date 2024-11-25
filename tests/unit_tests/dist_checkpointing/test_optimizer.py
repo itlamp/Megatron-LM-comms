@@ -1,4 +1,6 @@
+# Copyright (C) 2024 Intel Corporation
 # Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
+
 from copy import deepcopy
 from functools import partial
 from time import sleep
@@ -210,7 +212,7 @@ def setup_model_and_optimizer(seed, initialize_fn=initialize_gpt_model, bf16=Tru
         init_basic_mock_args(mock_args, bf16=bf16)
         model = get_model(partial(initialize_fn, seed=seed))
 
-    config = OptimizerConfig(bf16=bf16, params_dtype=torch.bfloat16 if bf16 else torch.float, use_distributed_optimizer=dist_opt)
+    config = OptimizerConfig(bf16=bf16, params_dtype=torch.bfloat16 if bf16 else torch.float, use_distributed_optimizer=dist_opt, lr=1e-6)
     optimizer = get_megatron_optimizer(config, model)
 
     torch.manual_seed(seed + 1)

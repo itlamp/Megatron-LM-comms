@@ -1,3 +1,5 @@
+# Copyright (C) 2024 Intel Corporation
+
 import os
 import weakref
 from pathlib import Path
@@ -38,7 +40,8 @@ class TempNamedDir(TemporaryDirectory):
         sync = self.sync if override_sync is None else override_sync
         if sync :
             import torch
-            torch.distributed.barrier()
+            if torch.distributed.is_available() and torch.distributed.is_initialized():
+                torch.distributed.barrier()
 
         if Utils.rank == 0:
             super().cleanup()
@@ -47,7 +50,8 @@ class TempNamedDir(TemporaryDirectory):
         path = Path(super().__enter__())
         if self.sync:
             import torch
-            torch.distributed.barrier()
+            if torch.distributed.is_available() and torch.distributed.is_initialized():
+                torch.distributed.barrier()
         return path
 
     def __exit__(self, exc_type, exc_val, exc_tb):

@@ -1,4 +1,4 @@
-# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
+# Copyright (C) 2024 Intel Corporation
 
 import os
 try:
@@ -88,9 +88,6 @@ unit_tests_to_deselect = {
         'tests/unit_tests/dist_checkpointing/test_optimizer.py',
     ],
     'https://jira.habana-labs.com/browse/SW-206557': [
-        'tests/unit_tests/transformer/test_rope.py::TestRotaryEmbedding::test_constructor',
-        'tests/unit_tests/transformer/test_rope.py::TestRotaryEmbedding::test_gpu_forward',
-        'tests/unit_tests/transformer/test_rope.py::TestRotaryEmbedding::test_cpu_forward',
         'tests/unit_tests/transformer/moe/test_sequential_mlp.py::TestParallelSequentialMLP::test_gpu_forward',
         'tests/unit_tests/transformer/test_mlp.py::TestParallelMLP::test_gpu_forward',
     ],
