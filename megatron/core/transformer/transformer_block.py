@@ -273,6 +273,8 @@ class TransformerBlock(MegatronModule):
 
         def checkpoint_handler(forward_func):
             if self.config.fp8:
+                if not is_real_cuda_device_available():
+                    from intel_transformer_engine.distributed import checkpoint as te_checkpoint
                 return te_checkpoint(
                     forward_func,
                     self.config.distribute_saved_activations,
