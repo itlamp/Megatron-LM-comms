@@ -7,7 +7,7 @@ __check_megatron_lm_linters_deps(){
 run_habana_megatron_lm_linters(){
     __check_megatron_lm_linters_deps
 
-    export BASE_REF='HEAD^'
+    export BASE_REF='master_next'
     if [ ! -z ${GIT_TARGET_BRANCH} ]; then
         pushd ${MEGATRON_LM_ROOT} && BASE_REF="$(git remote)/${GIT_TARGET_BRANCH}" && popd
     fi
