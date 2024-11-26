@@ -1884,6 +1884,10 @@ def _add_moe_args(parser):
                        help='Interval for capacity bins optimization. The default is 300.')
     group.add_argument('--moe-capacity-bins-optimize-max-group', type=int, default=4,
                        help='Maximum number of experts to be grouped for capacity bins optimization. The default is 4.')
+    group.add_argument('--moe-capacity-bins-max-overhead-factor', type=float, default=0.0,
+                       help='Value of capacity bins overhead that will trigger bins '
+                       'optimization. Overhead is defined as relative additional capacity '
+                       'used with bins, compared to requested capacity value.')
     group.add_argument('--moe-capacity-bins-alignment', type=int, default=64,
                        help='In case of capacity bins, required bins alignment. The default is 64.')
     group.add_argument('--moe-configured-bins', type=Optional[list], default=None,

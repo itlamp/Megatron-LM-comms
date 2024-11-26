@@ -340,9 +340,9 @@ class TopKRouter(Router):
 
         return scores, indices
 
-    def get_stats(self, incremental=True):
+    def get_stats(self, bins_state_name=None):
         if self.capacity_bins is not None:
-            capacity_stats = self.capacity_bins.get_stats(incremental)
+            capacity_stats = self.capacity_bins.get_stats(bins_state_name)
             if capacity_stats is not None:
                 return {'capacity_bins': capacity_stats}
         return None

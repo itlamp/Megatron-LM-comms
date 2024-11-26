@@ -698,6 +698,7 @@ def optimize_moe_capacity(
     num_experts,
     step,
     max_grouped_experts: int = 4,
+    max_overhead_factor: float = 0.0,
 ):
     """Optimize MoE gate capacity bins
 
@@ -718,7 +719,7 @@ def optimize_moe_capacity(
     for i in gate_with_capacity_bins_idx:
         gate = gate_modules[i]
         if hasattr(gate, 'get_stats'):
-            stats = gate.get_stats(incremental=False)
+            stats = gate.get_stats(bins_state_name='optimize_moe')
             if stats is not None and 'capacity_bins' in stats:
                 gate_capacity_bin_stats[i] = stats['capacity_bins']
     if len(gate_capacity_bin_stats) == 0:
@@ -747,9 +748,18 @@ def optimize_moe_capacity(
 
     # for each group, (1) accumulate stats (2) calculate optimized capacity and (3) reconfigure bins
     for gate_group in gate_groups:
+        skip_bins_optimization = True
         group_stats = []
         for i in gate_group:
             group_stats.append(gate_capacity_bin_stats[i])
+            # Update a group only if at least one gates capacity overhead is above the threshold.
+            skip_bins_optimization &= (
+                'capacity_overhead_factor' in gate_capacity_bin_stats[i]
+                and gate_capacity_bin_stats[i]['capacity_overhead_factor'] <= max_overhead_factor
+            )
+
+        if skip_bins_optimization:
+            continue
 
         # sanity - verify all gates in groups have same bins edges
         bins_edges = [stats['edges'] for stats in group_stats]

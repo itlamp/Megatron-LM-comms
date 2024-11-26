@@ -298,6 +298,9 @@ class TransformerConfig(ModelParallelConfig):
     moe_capacity_bins_optimize_max_group: int = 4
     """moe_capacity_bins_optimize_max_group (int): Maximum number of experts to be grouped for capacity bins optimization. The default is 4."""
 
+    moe_capacity_bins_max_overhead_factor: float = 0.0
+    """moe_capacity_bins_max_overhead_factor (float): Value of capacity bins overhead, that will trigger bins optimization. Overhead is defined as relative additional capacity used with bins, compared to requested capacity value. The default is 0.0."""
+
     moe_capacity_bins_alignment: int = 64
     """moe_capacity_bins_alignment (int): In case of capacity bins, required bins alignment. The default is 64."""
 
