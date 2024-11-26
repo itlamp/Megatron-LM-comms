@@ -1,3 +1,4 @@
+# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
 # Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 
 import logging
@@ -238,3 +239,75 @@ class GPTModel(LanguageModule):
         ), f'Expected output layer extra state to be empty, got: {output_extra_state}'
 
         return sharded_state_dict
+
+    def load_state_dict(self, state_dict, strict=True):
+        """Customized load."""
+
+        if self.config.moe_capacity_bins_num > 0:
+            capacity_bins_buffers = [
+                buff[0] for buff in self.named_buffers() if 'capacity_bins' in buff[0]
+            ]
+
+            capacity_bins_checkpoint_keys = [
+                key for key in state_dict.keys() if 'capacity_bins' in key
+            ]
+            capacity_bins_key = next(
+                (
+                    key
+                    for key in capacity_bins_checkpoint_keys
+                    if 'capacity_bins.capacity_bins' in key
+                ),
+                None,
+            )
+
+            if capacity_bins_key == None:
+                logging.getLogger(__name__).warning(
+                    'WARNING: Missing capacity ' 'bins data in the checkpoint.'
+                )
+                strict = False
+
+            elif torch.numel(state_dict[capacity_bins_key]) != self.config.moe_capacity_bins_num:
+                # When number of capacity bins differs from that in the
+                # checkpoint, do not use the checkpoint's capacity bins values;
+                # instead, generate new ones from scratch.
+                logging.getLogger(__name__).warning(
+                    'WARNING: Number of '
+                    'capacity bins: {} differs from that in the checkpoint: {}. '
+                    'Their values and stats are going to be generated from '
+                    'scratch.'.format(
+                        self.config.moe_capacity_bins_num, state_dict[capacity_bins_key]
+                    )
+                )
+
+                for key in capacity_bins_checkpoint_keys:
+                    del state_dict[key]
+                    strict = False
+
+            else:
+                unexpected_keys = [
+                    key
+                    for key in capacity_bins_checkpoint_keys
+                    if not any(buff in key for buff in capacity_bins_buffers)
+                ]
+                missing_buffers = [
+                    buff
+                    for buff in capacity_bins_buffers
+                    if not any(buff in key for key in capacity_bins_checkpoint_keys)
+                ]
+
+                # Reset capacity bins stats when some of them are missing or unexpected.
+                if missing_buffers or unexpected_keys:
+                    logging.getLogger(__name__).warning(
+                        'WARNING: There are '
+                        'missing: {} or unexpected: {} capacity bins stats. The '
+                        'capacity bins stats are going to be '
+                        'reset.'.format(missing_buffers, unexpected_keys)
+                    )
+
+                    for key in capacity_bins_checkpoint_keys:
+                        if 'capacity_bins.capacity_bins' in key:
+                            continue
+                        del state_dict[key]
+                        strict = False
+
+        super().load_state_dict(state_dict, strict=strict)
