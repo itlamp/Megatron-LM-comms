@@ -434,7 +434,7 @@ if [[ "${CHECKPOINT_SAVE}" -eq 1 ]]; then
     fi
 fi
 
-if [[ "${TOKENIZER_TYPE}" = "GPTSentencePieceTokenizer" || "${TOKENIZER_TYPE}" = "Llama3Tokenizer" ]]; then
+if [[ "${TOKENIZER_TYPE}" = "GPTSentencePieceTokenizer" || "${TOKENIZER_TYPE}" = "Llama3Tokenizer" || "${TOKENIZER_TYPE}" = "HuggingFaceTokenizer" ]]; then
     CMD="${CMD} --tokenizer-type ${TOKENIZER_TYPE}"
     CMD="${CMD} --tokenizer-model ${TOKENIZER_MODEL}"
 elif [[ "${TOKENIZER_TYPE}" = "GPT2BPETokenizer" ]]; then
