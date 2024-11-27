@@ -163,8 +163,9 @@ must be shared and accessible across all nodes and launchers when running traini
 * Training of LLaMA 3.1 is based on https://ai.meta.com/research/publications/the-llama-3-herd-of-models/
 
 ## Multi-Card Training Examples
-
-* Run LlaMA 3.1 8B on 8 HPUs with BF16 & FP8 precision:
+### LLaMA 3.1 Recipes
+#### Sequence Length 8192
+* Run LLaMA 3.1 8B on 8 HPUs with BF16 & FP8 precision:
 
   ```bash
   # Retain default settings for optimal performance.
@@ -193,7 +194,7 @@ must be shared and accessible across all nodes and launchers when running traini
   $MEGATRON_LM_ROOT/examples/llama/pretrain_llama.sh
   ```
 
-* Run LlaMA 3.1 70B on 64 HPUs with BF16 & FP8 precision:
+* Run LLaMA 3.1 70B on 64 HPUs with BF16 & FP8 precision:
   ```bash
   # Retain default settings for optimal performance.
 
@@ -222,6 +223,41 @@ must be shared and accessible across all nodes and launchers when running traini
   HL_LLAMA_MODEL_SIZE=70 \
   $MEGATRON_LM_ROOT/examples/llama/pretrain_llama.sh
 
+#### Sequence Length 32768
+* Run LLaMA 3.1 8B on 8 HPUs with BF16 precision:
+
+  ```bash
+  # Retain default settings for optimal performance.
+
+  HL_NUM_WORKERS=0 \
+  HL_SEQ_LEN=32768 \
+  HL_TOKENIZER_TYPE=Llama3Tokenizer \
+  HL_CKP_ACT=2 \
+  HL_LLAMA_VER=3.1 \
+  HL_LLAMA_MODEL_SIZE=8 \
+  HL_DP=2 \
+  HL_TP=4 \
+  HL_PP=1 \
+  $MEGATRON_LM_ROOT/examples/llama/pretrain_llama.sh
+  ```
+
+* Run LLaMA 3.1 70B on 32 HPUs with BF16 precision:
+  ```bash
+  # Retain default settings for optimal performance.
+
+  HL_NUM_WORKERS=0 \
+  HL_SEQ_LEN=32768 \
+  HL_TOKENIZER_TYPE=Llama3Tokenizer \
+  HL_CKP_ACT=1 \
+  HL_NUM_NODES=4 \
+  HL_LLAMA_VER=3.1 \
+  HL_LLAMA_MODEL_SIZE=70 \
+  HL_DP=4 \
+  HL_TP=8 \
+  HL_PP=1 \
+  $MEGATRON_LM_ROOT/examples/llama/pretrain_llama.sh
+
+### LLaMA 2 Recipes
 * Run LLaMA 2 7B on 8 HPUs with BF16 precision:
   ```
   HL_LLAMA_VER=2 HL_NUM_NODES=1 HL_PP=2 HL_TP=2 HL_DP=2 examples/llama/pretrain_llama.sh

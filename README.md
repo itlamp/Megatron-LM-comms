@@ -79,13 +79,14 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
 # Supported Recipes
 | Recipe                                                                     | Mode        |
 | -------------------------------------------------------------------------- | ----------- |
-| [LLaMA 2](examples/llama/README.md)                                        | Pretraining |
+| [LLaMA 3.1](examples/llama/README.md)                                      | Pretraining |
 
 
 # Supported Configuration
-| Validated on  | Intel Gaudi software Version | PyTorch Version | Mode     |
-|---------------|------------------------------|-----------------|----------|
-| Gaudi 2       | 1.18.0                       | 2.4.0           | Training |
+| Validated on  | Intel Gaudi software Version | PyTorch Version | Mode        |
+|---------------|------------------------------|-----------------|-------------|
+| Gaudi 2       | 1.19.0                       | 2.5.1           | Pretraining |
+| Gaudi 3       | 1.19.0                       | 2.5.1           | Pretraining |
 
 
 # Changelog
