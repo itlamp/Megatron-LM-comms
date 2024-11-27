@@ -526,8 +526,8 @@ def convert_checkpoint_from_megatron_to_transformers(args):
                 # Is it a weight or a bias?
                 weight_or_bias = match.group(4)
 
-                # The name of the layer.
-                layer_name = f"{match.group(1)}.layers.{layer_idx}"
+                # The name prefix of the HF layer.
+                layer_name = f"model.layers.{layer_idx}"
 
                 param_key = op_name + "." + weight_or_bias
                 params = val.to(dtype)
