@@ -88,6 +88,7 @@ with the `AllToAll` token dispatcher.
 | moe-capacity-bins-alignment | Every capacity bin value (initialized or optimized) will be a multiple of this alignment. Default is 64. |
 | moe-capacity-bins-oprimize-interval | Steps interval for auto-optimization of MoE capacity bins. Default is 300. |
 | moe-capacity-bins-oprimize-max-group | Maximum group size of adjacent MoE gates that their capacity bins are optimized jointly. Default is 4. |
+| moe-capacity-bins-max-overhead-factor | Value of capacity bins overhead that will trigger bins optimization. Overhead is defined as relative additional capacity used with bins, compared to requested capacity value. Default is 0.0. |
 
 ## Usage
 
