@@ -18,6 +18,7 @@ import json
 import os
 import re
 import sys
+from typing import Optional
 
 try:
     import habana_frameworks.torch
@@ -29,6 +30,7 @@ from huggingface_hub import save_torch_state_dict
 from transformers import (
     GenerationConfig,
     LlamaConfig,
+    MixtralConfig,
     LlamaTokenizer,
     LlamaTokenizerFast,
     PreTrainedTokenizerFast,
@@ -40,7 +42,7 @@ device = "cpu"
 # Sourced from
 # https://github.com/huggingface/transformers/blob/main/src/transformers/models/llama/convert_llama_weights_to_hf.py#L108
 DEFAULT_LLAMA_SPECIAL_TOKENS = {
-    "3": [
+    "llama3": [
         "<|begin_of_text|>",
         "<|end_of_text|>",
         "<|reserved_special_token_0|>",
@@ -53,7 +55,7 @@ DEFAULT_LLAMA_SPECIAL_TOKENS = {
         "<|eot_id|>",  # end of turn
     ]
     + [f"<|reserved_special_token_{i}|>" for i in range(5, 256 - 5)],
-    "3.1": [
+    "llama3.1": [
         "<|begin_of_text|>",
         "<|end_of_text|>",
         "<|reserved_special_token_0|>",
@@ -69,7 +71,7 @@ DEFAULT_LLAMA_SPECIAL_TOKENS = {
     + [f"<|reserved_special_token_{i}|>" for i in range(3, 256 - 8)],
 }
 
-CONTEXT_LENGTH_FOR_VERSION = {"3.1": 131072, "3": 8192, "2": 4096}
+CONTEXT_LENGTH_FOR_VERSION = {"llama3.1": 131072, "llama3": 8192, "llama2": 4096}
 
 
 def add_checkpoint_conversion_args(parser):
@@ -87,11 +89,11 @@ def add_checkpoint_conversion_args(parser):
         help="Directory (`iter_0000008`) to load specific checkpoint for conversion.",
     )
     parser.add_argument(
-        "--llama-version",
+        "--source-model-type",
         type=str,
-        choices=["2", "3", "3.1"],
-        default="3.1",
-        help="The version of Llama recipe to convert.",
+        choices=["llama2", "llama3", "llama3.1", "mixtral"],
+        default="llama3.1",
+        help="Type of source model to be converted.",
     )
     parser.add_argument(
         "--load-path",
@@ -145,19 +147,22 @@ class Llama3Converter(TikTokenConverter):
 
 
 def save_tokenizer(
-    tokenizer_path, input_tokenizer_path, llama_version="2", special_tokens=None, instruct=False
+    tokenizer_path, input_tokenizer_path, source_model_type="llama3.1", special_tokens=None, instruct=False
 ):
 
-    if llama_version in ["3", "3.1"]:
+    if source_model_type in ["llama3", "llama3.1"]:
         tokenizer = Llama3Converter(
             input_tokenizer_path,
             special_tokens,
             instruct,
-            model_max_length=CONTEXT_LENGTH_FOR_VERSION[llama_version],
+            model_max_length=CONTEXT_LENGTH_FOR_VERSION[source_model_type],
         ).tokenizer
     else:
         tokenizer_class = LlamaTokenizerFast if LlamaTokenizerFast is not None else LlamaTokenizer
-        tokenizer = tokenizer_class(input_tokenizer_path)
+        if source_model_type == 'mixtral':
+            tokenizer = tokenizer_class(input_tokenizer_path, add_bos_token=False, add_eos_token=False, add_prefix_space=True)
+        else:
+            tokenizer = tokenizer_class(input_tokenizer_path)
         print(f"Saving a {tokenizer_class.__name__} to {tokenizer_path}.")
     tokenizer.save_pretrained(tokenizer_path)
     return tokenizer
@@ -190,6 +195,7 @@ def add_transformers_checkpoint_args(parser):
 megatron_to_transformers = {
     "self_attention.linear_proj": ".self_attn.o_proj.",
     "mlp.linear_fc2": ".mlp.down_proj.",
+    "mlp.router": ".block_sparse_moe.gate.",
 }
 
 tensor_parallel_params = [
@@ -197,6 +203,8 @@ tensor_parallel_params = [
     "self_attention.linear_proj.weight",
     "mlp.linear_fc1.weight",
     "mlp.linear_fc2.weight",
+    "linear_fc1.weight",
+    "linear_fc2.weight",
     # megatron-lm layers to merge across tp ranks
     "self_attention.query_key_value.weight",
     "self_attention.query_key_value.bias",
@@ -245,19 +253,38 @@ def merge_transformers_sharded_states(path, num_checkpoints):
     return state_dict
 
 
-def get_megatron_sharded_states(load_path, tp_size, pp_size, pp_rank):
+def get_megatron_sharded_states(
+    load_path: str,
+    tp_size: int,
+    pp_size: int,
+    pp_rank: int,
+    ep_size: Optional[int] = None,
+    ep_rank: Optional[int] = None,
+):
     """
-    Get sharded checkpoints from Megatron-LM checkpoint based on the provided tensor parallel size,
-    pipeline parallel size, and pipeline parallel rank.
+    Get sharded checkpoints from Megatron-LM checkpoint based on the provided
+    tensor, pipeline, expert parallel sizes and pipeline, expert parallel ranks.
 
     Args:
         load_path (str): the directory containing the checkpoints.
         tp_size (int): the tensor parallel size.
         pp_size (int): the pipeline parallel size.
         pp_rank (int): the pipeline parallel rank.
+        ep_size (int): the expert parallel size.
+        ep_rank (int): the expert parallel rank.
     """
     tp_state_dicts = []
-    sub_dir_template = "mp_rank_{:02d}" if pp_size == 1 else f"mp_rank_{{:02d}}_{pp_rank:03d}"
+
+    if pp_size == 1 and (ep_size is None or ep_size == 1):
+        sub_dir_template = "mp_rank_{:02d}"
+    elif pp_size == 1 and ep_size > 1:
+        sub_dir_template = f"mp_rank_{{:02d}}_{ep_rank:03d}"
+    elif pp_size > 1 and (ep_size is None or ep_size == 1):
+        sub_dir_template = f"mp_rank_{{:02d}}_{pp_rank:03d}"
+    elif pp_size > 1 and ep_size > 1:
+        sub_dir_template = f"mp_rank_{{:02d}}_{pp_rank:03d}_{ep_rank:03d}"
+    else:
+        raise ValueError("Incorrect pipeline parallel and expert parallel sizes.")
 
     for i in range(tp_size):
 
@@ -294,9 +321,186 @@ def get_element_from_dict_by_path(d, path):
     return d
 
 
+def convert_layers(
+    source_model_type: str,
+    tp_state_dicts: list,
+    moe_tp_state_dicts: list,
+    output_state_dict: dict,
+    capacity_bins_state_dict: dict,
+    layer_re: re.Pattern,
+    moe_op_name_re: re.Pattern,
+    tp_size: int,
+    pp_rank: int,
+    ep_rank: Optional[int],
+    moe_tp: bool,
+    num_layers_per_pp_stage: int,
+    num_layers_per_ep_stage: Optional[int],
+    qkv_total_dim: int,
+    hidden_size: int,
+    heads_per_group: int,
+    hidden_size_per_head: int,
+    num_query_groups: int,
+    rotary_base: float,
+    dtype: torch.dtype,
+):
+    # Extract the layers.
+    for key, val in tp_state_dicts[0]["model"].items():
+        try:
+            # Match the name.
+            match = layer_re.match(key)
+
+            is_expert_layer = "experts.local_experts" in key
+
+            if source_model_type == 'mixtral':
+                # For ep ranks > 0 we convert only MoE layers.
+                if ep_rank > 0 and not is_expert_layer:
+                    continue
+
+            # Stop if that's not a layer.
+            if match is None or str(key).endswith("_extra_state"):
+                print("skipping: ", key)
+                continue
+
+            print("processing: ", key)
+
+            if "capacity_bins" in key:
+                capacity_bins_state_dict[key] = val
+                continue
+
+            # The index of the layer.
+            layer_idx = int(match.group(2)) + pp_rank * num_layers_per_pp_stage
+            moe_layer_idx = None
+
+            # The name of the operation.
+            op_name = match.group(3)
+
+            # Is it a weight or a bias?
+            weight_or_bias = match.group(4)
+
+            # Extract the layer index and operation name of the MoE layer.
+            if is_expert_layer:
+                moe_match = moe_op_name_re.match(op_name)
+                moe_layer_idx = int(moe_match.group(1)) + ep_rank * num_layers_per_ep_stage
+                op_name = moe_match.group(2)
+
+            # The name of the layer.
+            layer_name = f"model.layers.{layer_idx}"
+
+            param_key = op_name + "." + weight_or_bias
+            params = val.to(dtype)
+
+            if param_key in tensor_parallel_params:
+                dim = 1 if op_name in ["self_attention.linear_proj", "linear_fc2"] else 0
+                for tp_rank in range(0, tp_size):
+                    if tp_rank > 0:
+                        tp_tensor = tp_state_dicts[tp_rank]["model"][key].to(dtype)
+                        params = torch.cat([params, tp_tensor], dim=dim)
+
+                    if moe_tp and is_expert_layer:
+                        for moe_tp_state_dict in moe_tp_state_dicts:
+                            moe_tp_tensor = moe_tp_state_dict[tp_rank]["model"][key].to(dtype)
+                            params = torch.cat([params, moe_tp_tensor], dim=dim)
+
+            params.to(device=device)
+
+            # For layernorm(s), simply store the layer norm.
+            if op_name.endswith("layernorm"):
+                ln_name = (
+                    "input_layernorm"
+                    if op_name.startswith("input")
+                    else "post_attention_layernorm"
+                )
+                output_state_dict[layer_name + "." + ln_name + "." + weight_or_bias] = params
+
+            # Split QKV packed weights.
+            elif op_name == "self_attention.linear_qkv" and weight_or_bias == "weight":
+
+                qkv_weights = params.reshape([qkv_total_dim, -1, hidden_size])
+
+                q_slice = torch.cat(
+                    [
+                        torch.arange(
+                            (heads_per_group + 2) * i,
+                            (heads_per_group + 2) * i + heads_per_group,
+                        )
+                        for i in range(num_query_groups)
+                    ]
+                ).to(device)
+                k_slice = torch.arange(
+                    heads_per_group, qkv_total_dim, (heads_per_group + 2)
+                    ).to(device)
+                v_slice = torch.arange(
+                    heads_per_group + 1, qkv_total_dim, (heads_per_group + 2)
+                ).to(device)
+
+                q_weights_base_name = f"{layer_name}.self_attn.q_proj.weight"
+                k_weights_base_name = f"{layer_name}.self_attn.k_proj.weight"
+                v_weights_base_name = f"{layer_name}.self_attn.v_proj.weight"
+
+                output_state_dict[q_weights_base_name] = (
+                    qkv_weights[q_slice].reshape(-1, hidden_size).to(dtype)
+                )
+                output_state_dict[k_weights_base_name] = (
+                    qkv_weights[k_slice].reshape(-1, hidden_size).to(dtype)
+                )
+                output_state_dict[v_weights_base_name] = (
+                    qkv_weights[v_slice].reshape(-1, hidden_size).to(dtype)
+                )
+
+            elif op_name == "mlp.linear_fc1" and weight_or_bias == "weight":
+                    # Converts Llama mlp.linear_fc1 weights.
+
+                    # Split params across tensor parallel size and process chunks simultaneously
+                    gate_chunks, up_chunks = zip(*[t.chunk(2) for t in params.chunk(dim=0, chunks=megatron_args.tensor_model_parallel_size)])
+
+                    # concat chunks at once, reducing memory allocations
+                    gate = torch.cat(gate_chunks).to(dtype).contiguous()
+                    up = torch.cat(up_chunks).to(dtype).contiguous()
+
+                    # Assign to output state dict directly
+                    output_state_dict[f"{layer_name}.mlp.gate_proj.weight"] = gate
+                    output_state_dict[f"{layer_name}.mlp.up_proj.weight"] = up
+
+            elif (op_name == "linear_fc1" or op_name == "linear_fc2") and weight_or_bias == "weight":
+                # Converts Mixtral linear_fc1 and linear_fc2 weights.
+
+                base_name = f"{layer_name}.block_sparse_moe.experts.{moe_layer_idx}."
+                if op_name == "linear_fc1":
+                    split_size = params.size(0) // 2
+                    w1, w3 = torch.split(params, split_size, dim=0)
+                    output_state_dict[base_name + "w1.weight"] = w1.clone().to(dtype)
+                    output_state_dict[base_name + "w3.weight"] = w3.clone().to(dtype)
+                else: # op_name == "linear_fc2"
+                    output_state_dict[base_name + "w2.weight"] = params
+
+            # Map the weights.
+            elif weight_or_bias == "weight":
+                out_name = megatron_to_transformers[op_name]
+                output_state_dict[layer_name + out_name + "weight"] = params
+
+            # Copy the bias.
+            elif weight_or_bias == "bias":
+                out_name = megatron_to_transformers[op_name]
+                output_state_dict[layer_name + out_name + "bias"] = params
+
+            if source_model_type.startswith('llama') or (source_model_type == 'mixtral' and "self_attention." in op_name): 
+                rotary_base = float(rotary_base)
+                inv_freq = 1.0 / (
+                    rotary_base
+                    ** (torch.arange(0, hidden_size_per_head, 2).float() / hidden_size_per_head)
+                )
+                output_state_dict[layer_name + ".self_attn.rotary_emb.inv_freq"] = inv_freq
+
+        except Exception as e:
+            print(str(e))
+            print(e)
+    
+    return layer_idx
+
+
 def convert_checkpoint_from_megatron_to_transformers(args):
     """
-    Convert LLaMA Megatron-LM to HuggingFace Transformers checkpoint.
+    Convert Megatron-LM to HuggingFace Transformers checkpoint.
     Handles checkpoint with varying tensor parallel and pipeline parallel sizes.
     It saves the converted checkpoint into shard splits
     using HuggingFace Transformers checkpoint sharding functionality.
@@ -348,6 +552,7 @@ def convert_checkpoint_from_megatron_to_transformers(args):
     possible_sub_dirs = [
         "mp_rank_00",
         "mp_rank_00_000",
+        "mp_rank_00_000_000",
     ]
     state_dirs = os.listdir(state_path)
     for sub_dir in possible_sub_dirs:
@@ -367,7 +572,7 @@ def convert_checkpoint_from_megatron_to_transformers(args):
             " arguments to use this utility."
         )
 
-    # Create Transformers Llama config from Megatron-LM arguments
+    # Create Transformers config from Megatron-LM arguments
     assert megatron_args.vocab_size is not None, "vocab_size must not be None"
     vocab_size = megatron_args.vocab_size
 
@@ -384,8 +589,8 @@ def convert_checkpoint_from_megatron_to_transformers(args):
     tokenizer = save_tokenizer(
         args.save_path,
         megatron_args.tokenizer_model,
-        llama_version=args.llama_version,
-        special_tokens=DEFAULT_LLAMA_SPECIAL_TOKENS.get(str(args.llama_version), []),
+        source_model_type=args.source_model_type,
+        special_tokens=DEFAULT_LLAMA_SPECIAL_TOKENS.get(str(args.source_model_type), []),
     )
 
     vocab_size = len(tokenizer)
@@ -393,57 +598,91 @@ def convert_checkpoint_from_megatron_to_transformers(args):
     assert vocab_size == megatron_args.vocab_size, "Vocab size mismatch"
     print("Saved Tokenizer")
 
-    # Sourced from
-    # https://github.com/huggingface/transformers/blob/main/src/transformers/models/llama/convert_llama_weights_to_hf.py#L207
-    if float(megatron_args.rotary_base) > 10000.0 and float(args.llama_version) < 3:
-        max_position_embeddings = 16384
+    if args.source_model_type == "mixtral":
+        max_position_embeddings = megatron_args.max_position_embeddings
+        bos_token_id = tokenizer.bos_token_id
+        eos_token_id = tokenizer.eos_token_id
+        router_jitter_noise=0.0 if megatron_args.moe_input_jitter_eps is None else megatron_args.moe_input_jitter_eps
+
+        hidden_act = "silu" if megatron_args.swiglu else "gelu"
     else:
-        max_position_embeddings = CONTEXT_LENGTH_FOR_VERSION[args.llama_version]
-
-    if args.llama_version in ["3", "3.1"]:
-        bos_token_id = 128000
-
-        if args.instruct:
-            eos_token_id = [128001, 128008, 128009]
+        # Sourced from
+        # https://github.com/huggingface/transformers/blob/main/src/transformers/models/llama/convert_llama_weights_to_hf.py#L207
+        if float(megatron_args.rotary_base) > 10000.0 and args.source_model_type == 'llama2':
+            max_position_embeddings = 16384
         else:
-            eos_token_id = 128001
+            max_position_embeddings = CONTEXT_LENGTH_FOR_VERSION[args.source_model_type]
+
+        if args.source_model_type in ["llama3", "llama3.1"]:
+            bos_token_id = 128000
+
+            if args.instruct:
+                eos_token_id = [128001, 128008, 128009]
+            else:
+                eos_token_id = 128001
+        else:
+            bos_token_id = 1
+            eos_token_id = 2
+
+        rope_scaling = None
+        if args.source_model_type in ["llama3", "llama3.1"]:
+            rope_scaling = {
+                "rope_type": "llama3",
+                "factor": 8.0,
+                "low_freq_factor": 1.0,
+                "high_freq_factor": 4.0,
+                "original_max_position_embeddings": megatron_args.max_position_embeddings,
+            }
+
+    if args.source_model_type == 'mixtral':
+        # Mixtral Config
+        config = MixtralConfig(
+            vocab_size=megatron_args.vocab_size,
+            hidden_size=megatron_args.hidden_size,
+            intermediate_size=megatron_args.ffn_hidden_size,
+            num_hidden_layers=megatron_args.num_layers,
+            num_attention_heads=megatron_args.num_attention_heads,
+            num_key_value_heads=megatron_args.num_query_groups,
+            hidden_act=hidden_act,
+            max_position_embeddings=megatron_args.max_position_embeddings,
+            rms_norm_eps=megatron_args.norm_epsilon,
+            pad_token_id=tokenizer.pad_token_id,
+            bos_token_id=tokenizer.bos_token_id,
+            eos_token_id=tokenizer.eos_token_id,
+            tie_word_embeddings=(not megatron_args.untie_embeddings_and_output_weights),
+            rope_theta=float(megatron_args.rotary_base),
+            attention_dropout=megatron_args.attention_dropout,
+            num_experts_per_tok=megatron_args.moe_router_topk,
+            num_local_experts=megatron_args.num_experts,
+            router_aux_loss_coef=megatron_args.moe_aux_loss_coeff,
+            router_jitter_noise=router_jitter_noise,
+            architectures=["MixtralForCausalLM"],
+            torch_dtype=dtype,
+        )
     else:
-        bos_token_id = 1
-        eos_token_id = 2
-
-    rope_scaling = None
-    if args.llama_version in ["3", "3.1"]:
-        rope_scaling = {
-            "rope_type": "llama3",
-            "factor": 8.0,
-            "low_freq_factor": 1.0,
-            "high_freq_factor": 4.0,
-            "original_max_position_embeddings": megatron_args.max_position_embeddings,
-        }
-
-    # Llama Config
-    config = LlamaConfig(
-        vocab_size=megatron_args.vocab_size,
-        max_position_embeddings=max_position_embeddings,
-        hidden_size=megatron_args.hidden_size,
-        num_hidden_layers=megatron_args.num_layers,
-        num_attention_heads=megatron_args.num_attention_heads,
-        intermediate_size=megatron_args.ffn_hidden_size,
-        num_key_value_heads=megatron_args.num_query_groups,
-        rms_norm_eps=megatron_args.norm_epsilon,
-        rope_theta=float(megatron_args.rotary_base),
-        bos_token_id=bos_token_id,
-        eos_token_id=eos_token_id,
-        architectures=["LlamaForCausalLM"],
-        torch_dtype=dtype,
-        rope_scaling=rope_scaling,
-    )
+        # Llama Config
+        config = LlamaConfig(
+            vocab_size=megatron_args.vocab_size,
+            max_position_embeddings=max_position_embeddings,
+            hidden_size=megatron_args.hidden_size,
+            num_hidden_layers=megatron_args.num_layers,
+            num_attention_heads=megatron_args.num_attention_heads,
+            intermediate_size=megatron_args.ffn_hidden_size,
+            num_key_value_heads=megatron_args.num_query_groups,
+            rms_norm_eps=megatron_args.norm_epsilon,
+            rope_theta=float(megatron_args.rotary_base),
+            bos_token_id=bos_token_id,
+            eos_token_id=eos_token_id,
+            architectures=["LlamaForCausalLM"],
+            torch_dtype=dtype,
+            rope_scaling=rope_scaling,
+        )
 
     # Save config to file.
     config.save_pretrained(args.save_path)
     print("Saved config")
 
-    if args.instruct:
+    if args.instruct and args.source_model_type.startswith('llama'):
         generation_config = GenerationConfig(
             do_sample=True,
             temperature=0.6,
@@ -461,17 +700,28 @@ def convert_checkpoint_from_megatron_to_transformers(args):
         json.dump(vars(megatron_args), f, default=convert_dtype_to_str, indent=2)
 
     output_state_dict = {}
+    capacity_bins_state_dict = {}
 
     tp_size = megatron_args.tensor_model_parallel_size
     pp_size = megatron_args.pipeline_model_parallel_size
+    if args.source_model_type == 'mixtral':
+        ep_size = megatron_args.expert_model_parallel_size
+        ep_rank = 0
+        moe_tp = megatron_args.moe_extended_tp
+    else:
+        ep_size = None
+        ep_rank = None
+        moe_tp = False
 
     # The regex to extract layer names.
     # example: "model.layers.0.self_attention.linear_proj.weight"
     layer_re = re.compile(r"([a-z0-9_.]+)\.layers\.(\d+)\.([a-z0-9_.]+)\.([a-z]+)")
+    # example: "decoder.layers.1.mlp.experts.local_experts.0.linear_fc1.weight"
+    moe_op_name_re = re.compile(r"mlp\.experts\.local_experts\.(\d+)\.([a-z0-9_.]+)")
 
     # Embeddings
     print("Converting embeddings")
-    tp_state_dicts = get_megatron_sharded_states(state_path, tp_size, pp_size, 0)
+    tp_state_dicts = get_megatron_sharded_states(state_path, tp_size, pp_size, 0, ep_size, ep_rank)
 
     # Convert and store the word embeddings.
     word_embeddings = torch.cat(
@@ -489,6 +739,8 @@ def convert_checkpoint_from_megatron_to_transformers(args):
 
     hidden_size_per_head = config.hidden_size // config.num_attention_heads
     num_layers_per_pp_stage = config.num_hidden_layers // pp_size
+    num_layers_per_ep_stage = config.num_local_experts // ep_size if \
+                                args.source_model_type == 'mixtral' else None
     hidden_size = megatron_args.hidden_size
     num_heads = megatron_args.num_attention_heads
     num_query_groups = megatron_args.num_query_groups
@@ -503,119 +755,39 @@ def convert_checkpoint_from_megatron_to_transformers(args):
 
     for pp_rank in range(pp_size):
         print(f"Converting pipeline parallel rank {pp_rank}")
-        tp_state_dicts = get_megatron_sharded_states(state_path, tp_size, pp_size, pp_rank)
+        tp_state_dicts = get_megatron_sharded_states(state_path, tp_size, pp_size, pp_rank, ep_size, ep_rank)
+        moe_tp_state_dicts = []
 
-        # Extract the layers.
-        for key, val in tp_state_dicts[0]["model"].items():
-            try:
-                # Match the name.
-                match = layer_re.match(key)
-                # Stop if that's not a layer
-                if match is None or str(key).endswith("_extra_state"):
-                    print("skipping: ", key)
-                    continue
+        if moe_tp:
+            for ep_rank in range(1, ep_size):
+                moe_tp_state_dicts.append(get_megatron_sharded_states(state_path, tp_size, pp_size, pp_rank, ep_size, ep_rank))
+            ep_rank = 0
 
-                print("processing: ", key)
+        layer_idx = convert_layers(
+            args.source_model_type, tp_state_dicts, moe_tp_state_dicts,
+            output_state_dict, capacity_bins_state_dict, layer_re,
+            moe_op_name_re, tp_size, pp_rank, ep_rank, moe_tp,
+            num_layers_per_pp_stage, num_layers_per_ep_stage, qkv_total_dim,
+            hidden_size, heads_per_group, hidden_size_per_head, num_query_groups,
+            float(megatron_args.rotary_base), dtype
+        )
 
-                # The index of the layer.
-                layer_idx = int(match.group(2)) + pp_rank * num_layers_per_pp_stage
+    if not moe_tp and args.source_model_type == "mixtral":
+        for ep_rank in range(1, ep_size):
+            for pp_rank in range(pp_size):
+                print(f"Converting expert parallel rank {ep_rank} on pp_rank {pp_rank}")
+                tp_state_dicts = get_megatron_sharded_states(state_path, tp_size, pp_size, pp_rank, ep_size, ep_rank)
+                moe_tp_state_dicts = []
 
-                # The name of the operation.
-                op_name = match.group(3)
-
-                # Is it a weight or a bias?
-                weight_or_bias = match.group(4)
-
-                # The name prefix of the HF layer.
-                layer_name = f"model.layers.{layer_idx}"
-
-                param_key = op_name + "." + weight_or_bias
-                params = val.to(dtype)
-
-                if param_key in tensor_parallel_params:
-                    dim = 1 if op_name in ["self_attention.linear_proj", "mlp.linear_fc2"] else 0
-                    for tp_rank in range(1, tp_size):
-                        next_tensor = tp_state_dicts[tp_rank]["model"][key].to(dtype)
-                        params = torch.cat([params, next_tensor], dim=dim)
-
-                params = params.to(device=device)
-
-                # For layernorm(s), simply store the layer norm.
-                if op_name.endswith("layernorm"):
-                    ln_name = (
-                        "input_layernorm"
-                        if op_name.startswith("input")
-                        else "post_attention_layernorm"
-                    )
-                    output_state_dict[layer_name + "." + ln_name + "." + weight_or_bias] = params
-
-                # Split QKV packed weights
-                elif op_name == "self_attention.linear_qkv" and weight_or_bias == "weight":
-
-                    qkv_weights = params.reshape([qkv_total_dim, -1, hidden_size])
-
-                    q_slice = torch.cat(
-                        [
-                            torch.arange(
-                                (heads_per_group + 2) * i,
-                                (heads_per_group + 2) * i + heads_per_group,
-                            )
-                            for i in range(num_query_groups)
-                        ]
-                    ).to(device)
-                    k_slice = torch.arange(
-                        heads_per_group, qkv_total_dim, (heads_per_group + 2)
-                    ).to(device)
-                    v_slice = torch.arange(
-                        heads_per_group + 1, qkv_total_dim, (heads_per_group + 2)
-                    ).to(device)
-
-                    q_weights_base_name = f"{layer_name}.self_attn.q_proj.weight"
-                    k_weights_base_name = f"{layer_name}.self_attn.k_proj.weight"
-                    v_weights_base_name = f"{layer_name}.self_attn.v_proj.weight"
-
-                    output_state_dict[q_weights_base_name] = (
-                        qkv_weights[q_slice].reshape(-1, hidden_size).to(dtype)
-                    )
-                    output_state_dict[k_weights_base_name] = (
-                        qkv_weights[k_slice].reshape(-1, hidden_size).to(dtype)
-                    )
-                    output_state_dict[v_weights_base_name] = (
-                        qkv_weights[v_slice].reshape(-1, hidden_size).to(dtype)
-                    )
-
-                elif op_name == "mlp.linear_fc1" and weight_or_bias == "weight":
-
-                    # Split params across tensor parallel size and process chunks simultaneously
-                    gate_chunks, up_chunks = zip(*[t.chunk(2) for t in params.chunk(dim=0, chunks=megatron_args.tensor_model_parallel_size)])
-
-                    # concat chunks at once, reducing memory allocations
-                    gate = torch.cat(gate_chunks).to(dtype).contiguous()
-                    up = torch.cat(up_chunks).to(dtype).contiguous()
-
-                    # Assign to output state dict directly
-                    output_state_dict[f"{layer_name}.mlp.gate_proj.weight"] = gate
-                    output_state_dict[f"{layer_name}.mlp.up_proj.weight"] = up
-
-                # Transpose the weights.
-                elif weight_or_bias == "weight":
-                    out_name = megatron_to_transformers[op_name]
-                    output_state_dict[layer_name + out_name + "weight"] = params
-
-                # Copy the bias.
-                elif weight_or_bias == "bias":
-                    out_name = megatron_to_transformers[op_name]
-                    output_state_dict[layer_name + out_name + "bias"] = params
-
-                rotary_base = float(megatron_args.rotary_base)
-                inv_freq = 1.0 / (
-                    rotary_base
-                    ** (torch.arange(0, hidden_size_per_head, 2).float() / hidden_size_per_head)
+                layer_idx = convert_layers(
+                    args.source_model_type, tp_state_dicts, moe_tp_state_dicts,
+                    output_state_dict, capacity_bins_state_dict, layer_re,
+                    moe_op_name_re, tp_size, pp_rank, ep_rank, False,
+                    num_layers_per_pp_stage, num_layers_per_ep_stage, qkv_total_dim,
+                    hidden_size, heads_per_group, hidden_size_per_head,
+                    num_query_groups, float(megatron_args.rotary_base), dtype
                 )
-                output_state_dict[layer_name + ".self_attn.rotary_emb.inv_freq"] = inv_freq
 
-            except Exception as e:
-                print(e)
 
     if config.num_hidden_layers != (layer_idx + 1):
         raise ValueError(f"Expected {config.num_hidden_layers} layers but found {layer_idx + 1}")
@@ -654,7 +826,11 @@ def convert_checkpoint_from_megatron_to_transformers(args):
         state_dict=output_state_dict, save_directory=args.save_path, max_shard_size=max_shard_size
     )
 
-    print(f"converted checkpoint saved in {args.save_path}")
+    if len(capacity_bins_state_dict) > 0:
+        # Save capacity bins parameters.    
+        torch.save(capacity_bins_state_dict, os.path.join(args.save_path, "capacity_bins.pt"))
+
+    print(f"Converted checkpoint saved in {args.save_path}")
 
 
 def main():

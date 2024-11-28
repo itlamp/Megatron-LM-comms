@@ -1,21 +1,32 @@
 # Megatron-LM/Hugging Face Transformers Checkpoint Converter
 
-## [LLaMA] Convert Megatron-LM to Hugging Face Checkpoint
+## Convert Megatron-LM to Hugging Face Checkpoint
 
-This tool converts distributed Megatron-LM checkpoints to the Hugging Face format for LLaMA 2 & 3.1 recipes, allowing easier loading and deployment using the Hugging Face Transformers library.
+This tool converts distributed Megatron-LM checkpoints to the Hugging Face format, allowing easier loading and deployment using the Hugging Face Transformers library.
+
+### Supported Recipes
+
+The following recipes are supported by the Checkpoint converter:
+- LLaMA 2, 3 & 3.1,
+- Mixtral.
 
 ### Checkpoint Conversion Process
 
-1. Load single/distributed MLM checkpoint for rank0 - `model_optim_rng.pt` as a starting point.
-2. Use tokenizer metadata from checkpoint to build llama 3 & 3.1 (Llama3Converter) and llama 2 (LlamaTokenizerFast) tokenizer. Add special tokens to retain the state & structure of final tokenizer.
-3. Prepare `state_dict`, initialize target dtype and populate LlamaConfig with metadata from checkpoint.
-4. Create an output state dictionary to hold layer details specific to HF llama recipes.
-5. Translate each layer names and values type conversion from megatron to transformers.
-6. Collect all distributed layers from tensor parallel and pipeline parallel ranks (traverse through `mp_rank_*`)
-7. Collate/merge/concatenate and prepare a unified tensor for tensor parallel supported layers in a transformer block.
-8. Save the merged tensors in output_state_dict.
-9. Store the output_state_dict as a `safe_tensors` to the output directory using HF_hub along with config.
-
+1. Load the single/distributed MLM checkpoint (`model_optim_rng.pt`) for rank 0 as the starting point.
+2. Use the tokenizer metadata from the checkpoint to build:
+    - LLaMA 3 & 3.1: Utilize Llama3Converter.
+    - LLaMA 2, Mixtral: Utilize LlamaTokenizerFast.
+3. Add special tokens to preserve the state and structure of the final tokenizer.
+4. Prepare the `state_dict` and initialize the target data type (`dtype`).
+5. Populate `LlamaConfig` or `MixtralConfig` using metadata from the checkpoint.
+6. Create an output state dictionary to store layer-specific details for Hugging Face LLaMA or Mixtral recipes.
+7. Translate each layer's names and value type conversions from the Megatron format to Transformers format.
+8. Collect all distributed layers from tensor parallel and pipeline parallel ranks (traverse through `mp_rank_*`).
+9. Collect all Mixtral distributed layers from expert parallel and MoE extended tensor parallel ranks.
+10. Merge tensors to prepare a unified tensor for tensor-parallel-supported layers within a transformer block.
+11. Save the merged tensors in `output_state_dict`.
+12. Store the `output_state_dict` as a `safe_tensors` file in the output directory using Hugging Face Hub (HF_hub) along with the configuration.
+13. Save Megatron-LM specific capacity bins parameters to `capacity_bins.pt`.
 
 ### Prerequisites
 Python >= 3.10
@@ -30,10 +41,10 @@ pip install -r $MEGATRON_LM_ROOT/tools/checkpoint/requirements.txt
 To convert the distributed Megatron-LM checkpoints to the Hugging Face format, run the following command:
 
 ```bash
-python $MEGATRON_LM_ROOT/tools/checkpoint/convert_llama_to_hf_checkpoint.py \
+python $MEGATRON_LM_ROOT/tools/checkpoint/convert_mlm_to_hf_checkpoint.py \
 --ckpt-dir-name "iter_0000004" \
 --target-params-dtype "bf16" \
---llama-version "3.1" \
+--source-model-type "llama3.1" \
 --load-path "/path/to/mlm_checkpoints/" \
 --save-path "/path/to/save/hf_checkpoints/"
 ```
@@ -63,7 +74,7 @@ pip install -r $MEGATRON_LM_ROOT/tools/checkpoint/requirements.txt
 ```
 
 ### Usage
-To convert the distributed Megatron-LM checkpoints into Hugging Face format, run the following command:
+To convert the distributed Hugging Face checkpoints into Megatron-LM format, run the following command:
 
 ```bash
 # To get more details on supported arguments.
