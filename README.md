@@ -1,6 +1,6 @@
 # LLM for PyTorch
 
-This directory provides scripts to train the GPT-based models in the Megatron-LM repository on Intel® Gaudi® 2 AI accelerator.
+This directory provides scripts to train the GPT-based models in the Megatron-LM repository on Intel® Gaudi® 2 & Gaudi® 3 AI accelerators.
 Before you get started, make sure to review the [Supported Configuration](#supported-configuration).
 
 ## Table of Contents
@@ -37,7 +37,7 @@ Users bear sole liability and responsibility to follow and comply with any third
 # Setup
 Please follow the instructions provided in the [Intel Gaudi Installation Guide](https://docs.habana.ai/en/latest/Installation_Guide/index.html)
 to set up the environment including the `$PYTHON` environment variable. To achieve the best performance, please follow the methods outlined in the [Optimizing Training Platform guide](https://docs.habana.ai/en/latest/PyTorch/Model_Optimization_PyTorch/Optimization_in_Training_Platform.html).
-The guides will walk you through the process of setting up your system to run the model on Gaudi 2.
+The guides will walk you through the process of setting up your system to run the model on Gaudi 2 and Gaudi 3.
 
 ## Prerequisites
 * When creating Docker container, set the shared memory size as 10 GB through the Docker run command:
@@ -91,6 +91,7 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
 
 # Changelog
 ## 1.19.0
+ - Added support for Gaudi 3.
  - Added LLaMA 3.1 support and set as default.
  - Added Megatron-LM to Hugging Face LLaMA and Mixtral checkpoint conversion support. Usage example is available [here](./tools/checkpoint/README.md#convert-megatron-lm-to-hugging-face-checkpoint).
  - Added Hugging Face to Megatron-LM LLaMA checkpoint conversion support. Usage example is available [here](./tools/checkpoint/README.md#llama-convert-hugging-face-to-megatron-lm-checkpoint).

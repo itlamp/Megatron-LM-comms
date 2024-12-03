@@ -1,6 +1,6 @@
 # LLaMa for PyTorch
 
-This directory provides examples of the GPT-based LLaMa models training in the Megatron-LM repository on Intel® Gaudi® 2 AI accelerator.
+This directory provides examples of the GPT-based LLaMa models training in the Megatron-LM repository on Intel® Gaudi® 2 & Gaudi® 3 AI accelerators.
 Before you get started, make sure to review the [Supported Configuration](../../README.md#supported-configuration).
 
 ## Table of Contents
@@ -12,7 +12,7 @@ Before you get started, make sure to review the [Supported Configuration](../../
 # Setup
 Please follow the instructions provided in the [Intel Gaudi Installation Guide](https://docs.habana.ai/en/latest/Installation_Guide/index.html)
 to set up the environment including the `$PYTHON` environment variable. To achieve the best performance, please follow the methods outlined in the [Optimizing Training Platform guide](https://docs.habana.ai/en/latest/PyTorch/Model_Optimization_PyTorch/Optimization_in_Training_Platform.html).
-The guides will walk you through the process of setting up your system to run the model on Gaudi 2.
+The guides will walk you through the process of setting up your system to run the model on Gaudi 2 & Gaudi 3.
 
 ## How to Use
 Users bear sole liability and responsibility to follow and comply with any third party licenses, and Habana Labs disclaims and will bear no liability with respect to users’ use or compliance with third party licenses.
