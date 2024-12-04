@@ -454,7 +454,8 @@ def validate_args(args, defaults={}):
         assert args.bf16, 'Currently GroupedGEMM for MoE only supports bf16 dtype.'
         dc = torch.cuda.get_device_capability()
         assert dc[0] >= 8, "Unsupported compute capability for GroupedGEMM kernels."
-
+    if args.moe_capacity_bins_num > 0:
+        assert args.moe_token_dispatcher_type == 'alltoall', f'MoE Capacity Bins should be used with alltoall token disptacher, got {args.moe_token_dispatcher_type}'
     if args.weight_decay_incr_style == 'constant':
         assert args.start_weight_decay is None
         assert args.end_weight_decay is None
