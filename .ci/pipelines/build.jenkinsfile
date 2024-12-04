@@ -15,10 +15,11 @@ def preBuildStages = [
                 __check_megatron_lm_linters_deps
 
                 cd \${MEGATRON_LM_ROOT}
-                CHECK_ONLY=true "\${MEGATRON_LM_ROOT}/tools/autoformat.sh"
+                CHECK_ONLY=true "\${MEGATRON_LM_ROOT}/tools/autoformat.sh" > \${HABANA_LOGS}/autoformat.txt 2>&1
                 exit_code=\$?
                 if [ \$exit_code -ne 0 ]; then
                     echo "FAILED with exit code \$exit_code"
+                    cat \${HABANA_LOGS}/autoformat.txt
                     exit 1
                 fi
         """)
