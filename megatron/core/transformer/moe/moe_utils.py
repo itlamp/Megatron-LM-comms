@@ -9,7 +9,7 @@ import torch.distributed
 from torch import Tensor
 
 from megatron.core import parallel_state
-from megatron.core.aux_loss import aux_losses_tracker_save, aux_losses_tracker_track_metrics
+from megatron.core.aux_loss import aux_losses_tracker_track_metrics
 from megatron.core.parallel_state import (
     get_expert_model_parallel_group,
     get_tensor_and_expert_parallel_group,

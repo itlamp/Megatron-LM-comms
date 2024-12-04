@@ -116,6 +116,9 @@ class TopKRouter(Router):
         self.capacity_bins_alignment = self.config.moe_capacity_bins_alignment
         self.configured_bins = self.config.moe_configured_bins
         self.capacity_bins = None
+        # Explicit fp32 conversion for better accuracy
+        self.fp32 = self.config.moe_router_fp32
+
         if self.capacity_bins_num > 0:
             assert (
                 self.capacity_bins_exp_base >= 1.0
@@ -331,12 +334,16 @@ class TopKRouter(Router):
         """
         self.hidden = input.shape[-1]
 
+        if self.fp32:
+            input_dtype = input.dtype
+            input = input.type(torch.float32)
         # Apply input jitter
         input = self.apply_input_jitter(input)
         logits = self.gating(input)
         logits = logits.view(-1, self.config.num_moe_experts)
-
         scores, indices = self.routing(logits)
+        if self.fp32:
+            scores = scores.type(input_dtype)
 
         return scores, indices
 

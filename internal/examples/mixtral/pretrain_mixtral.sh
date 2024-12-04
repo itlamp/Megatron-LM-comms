@@ -48,6 +48,9 @@ MOE_TOPK=${HL_MOE_TOPK:-2}
 MOE_ZLOSS_COEFF=${HL_MOE_ZLOSS_COEFF:-}
 MOE_TOKEN_DISTRIBUTION_LOGGING=${HL_MOE_TOKEN_DISTRIBUTION_LOGGING:-0}
 MOE_TOKEN_DISTRIBUTION_LOGGING_INTERVAL=${HL_MOE_TOKEN_DISTRIBUTION_LOGGING_INTERVAL:-50}
+MOE_ROUTER_PRE_SOFTMAX=${HL_MOE_ROUTER_PRE_SOFTMAX:-1}
+MOE_ROUTER_FP32=${HL_MOE_ROUTER_FP32:-1}
+
 
 MOE_NUM_CAPACITY_BINS=${HL_MOE_NUM_CAPACITY_BINS:-10}
 MOE_CAPACITY_BINS=${HL_MOE_CAPACITY_BINS:-}
@@ -310,6 +313,9 @@ CMD="${CMD} \
     --use-fused-rmsnorm ${USE_FUSED_RMSNORM} \
     --micro-batch-size ${MICRO_BATCH} \
     --global-batch-size ${GLOBAL_BATCH} \
+    --adam-beta1 0.9 \
+    --adam-beta2 0.95 \
+    --rotary-base 1000000 \
     --lr ${LR} \
     --min-lr ${MIN_LR} \
     --lr-decay-style cosine \
@@ -359,6 +365,13 @@ if [ $MOE_TOKEN_DISTRIBUTION_LOGGING -eq 1 ]; then
     CMD="${CMD} --moe-token-distribution-logging"
     CMD="${CMD} --moe-token-distribution-logging-interval ${MOE_TOKEN_DISTRIBUTION_LOGGING_INTERVAL}"
 fi
+if [ $MOE_ROUTER_PRE_SOFTMAX -eq 1 ]; then
+    CMD="${CMD} --moe-router-pre-softmax"
+fi
+if [ $MOE_ROUTER_FP32 -eq 1 ]; then
+    CMD="${CMD} --moe-router-fp32"
+fi
+
 
 # ---------------------------
 # MoE Capacity Bins arguments

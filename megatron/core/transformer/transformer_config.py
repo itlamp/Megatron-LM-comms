@@ -257,6 +257,9 @@ class TransformerConfig(ModelParallelConfig):
     moe_router_pre_softmax: bool = False
     """Enable pre-softmax routing for MoE, which means the top-k selection is before the softmax. By default, top-k is done after the softmax."""
 
+    moe_router_fp32: bool = False
+    """Explicit float32 data type conversion for router input tensor for higher precision."""
+
     moe_grouped_gemm: bool = False
     """When there are multiple experts per rank, compress multiple local (potentially small) gemms
     in a single kernel launch to improve the utilization and performance by leveraging the Grouped
