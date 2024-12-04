@@ -252,7 +252,7 @@ class CapacityBins(torch.nn.Module):
             if update_stats:
                 self._update_stats(index, capacity)
 
-        return bins[index].to(self.model_device)
+        return torch.index_select(bins, 0, index).to(self.model_device)
 
     def _update_stats(self, index, requested_capacity):
         # currently we maintain stats for training only
