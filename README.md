@@ -77,9 +77,11 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
 
 
 # Supported Recipes
-| Recipe                                                                     | Mode        |
-| -------------------------------------------------------------------------- | ----------- |
-| [LLaMA 3.1](examples/llama/README.md)                                      | Pretraining |
+| Recipe                                                                          | Mode        |
+| --------------------------------------------------------------------------------| ----------- |
+| [LLaMA 3.1](examples/llama/README.md)                                           | Pretraining |
+| [Mixtral 8x7B](examples/mixtral/README.md)                                      | Pretraining |
+
 
 
 # Supported Configuration
@@ -93,8 +95,10 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
 ## 1.19.0
  - Added support for Gaudi 3.
  - Added LLaMA 3.1 support and set as default.
- - Added Megatron-LM to Hugging Face LLaMA and Mixtral checkpoint conversion support. Usage example is available [here](./tools/checkpoint/README.md#convert-megatron-lm-to-hugging-face-checkpoint).
- - Added Hugging Face to Megatron-LM LLaMA checkpoint conversion support. Usage example is available [here](./tools/checkpoint/README.md#llama-convert-hugging-face-to-megatron-lm-checkpoint).
+ - Added Megatron-LM to Hugging Face LLaMA and Mixtral checkpoint conversion support. Usage example is available [here](./tools/checkpoint/README.md#llama-convert-megatron-lm-to-hugging-face-checkpoint).
+ - Added Hugging Face to Megatron-LM LLaMA and Mixtral checkpoint conversion support. Usage example is available [here](./tools/checkpoint/README.md#llama-convert-hugging-face-checkpoint-to-megatron-lm).
+ - Added Mixtral 8x7b BF16 support (preview version) [here](./megatron/core/transformer/moe/README.md#capacity-bins---performance-optimization-in-dropless-scenario).
+
 ## 1.18.0
  - Initial release.
 
