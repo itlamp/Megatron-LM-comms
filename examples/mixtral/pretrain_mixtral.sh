@@ -67,6 +67,7 @@ USE_FUSED_SDPA=${HL_USE_FUSED_SDPA:-1}
 USE_FUSED_SDPA_WITH_RECOMPUTE=${HL_USE_FUSED_SDPA_WITH_RECOMPUTE:-0}
 USE_FUSED_RMSNORM=${HL_USE_FUSED_RMSNORM:-1}
 USE_FAST_SOFTMAX=${HL_USE_FAST_SOFTMAX:-0}
+USE_FLASH_ATTN=${HL_USE_FLASH_ATTN:-1}
 
 CKP_ACT=${HL_CKP_ACT:-0}
 RECOMPUTE_NUM_LAYERS=${HL_RECOMPUTE_NUM_LAYERS:-1}
@@ -342,6 +343,13 @@ CMD="${CMD} \
     --num-workers ${NUM_WORKERS} \
     --use-fast-softmax ${USE_FAST_SOFTMAX} \
     "
+
+# -------------
+# Flash Attention
+
+if [ $USE_FLASH_ATTN -eq 1 ]; then
+    CMD="${CMD} --use-flash-attn"
+fi
 
 # -------------
 # MoE arguments
