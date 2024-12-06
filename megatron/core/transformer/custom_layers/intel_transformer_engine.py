@@ -7,6 +7,7 @@
 # and is subject to the confidentiality and license agreements under which it
 # was provided.
 
+from contextlib import nullcontext
 from typing import Callable
 
 from torch import Tensor
@@ -112,6 +113,7 @@ class IntelTELinear(te.Linear):
         skip_bias_add: bool,
         skip_weight_param_allocation: bool,
         tp_comm_buffer_name: str = None,
+        force_disable_fp8: bool = False,
     ):
         self.config = config
 
@@ -122,6 +124,7 @@ class IntelTELinear(te.Linear):
         # and we don't have to deal with the zero length Tensor.
         self.te_return_bias = skip_bias_add and bias
         self.is_first_microbatch = True
+        self.force_disable_fp8 = force_disable_fp8
         if skip_weight_param_allocation:
             raise ValueError(
                 'Transformer Engine linear layers do not support skip_weight_param_allocation'
@@ -147,7 +150,9 @@ class IntelTELinear(te.Linear):
 
     def forward(self, x):
         _is_first_microbatch = self.is_first_microbatch
-        out = super().forward(x, is_first_microbatch=_is_first_microbatch)
+        ctx = te.fp8_autocast(enabled=False) if self.force_disable_fp8 else nullcontext()
+        with ctx:
+            out = super().forward(x, is_first_microbatch=_is_first_microbatch)
         self.is_first_microbatch = False
 
         # TE only returns a tuple when return_bias is True, otherwise
@@ -218,6 +223,7 @@ class IntelTERowParallelLinear(IntelTELinear):
         skip_bias_add: bool,
         is_expert: bool,
         tp_comm_buffer_name: str = None,
+        **kwargs,
     ):
         if not input_is_parallel:
             raise ValueError(
@@ -233,6 +239,7 @@ class IntelTERowParallelLinear(IntelTELinear):
             bias=bias,
             skip_bias_add=skip_bias_add,
             skip_weight_param_allocation=False,  # We don't currently use this for row parallel layers
+            **kwargs,
         )
 
     def sharded_state_dict(self, prefix='', sharded_offsets=(), metadata=None):
@@ -240,6 +247,26 @@ class IntelTERowParallelLinear(IntelTELinear):
         state_dict = self.state_dict(prefix='', keep_vars=True)
         return make_sharded_tensors_for_checkpoint(
             state_dict, prefix, {'weight': 1}, sharded_offsets
+        )
+
+
+class IntelTERowParallelLinearFp8Disabled(IntelTERowParallelLinear):
+    """
+    Wrapper for the Transformer-Engine's `Linear` layer but specialized similar
+    to megatron's `RowParallelLinear` layer and force-disabled FP8.
+    """
+
+    def __init__(
+        self,
+        input_size: int,
+        output_size: int,
+        **kwargs,
+    ):
+        super().__init__(
+            input_size=input_size,
+            output_size=output_size,
+            **kwargs,
+            force_disable_fp8=True,
         )
 
 
@@ -259,8 +286,10 @@ class IntelTEDotProductAttention(te.FusedAttention):
         attn_mask_type: AttnMaskType,
         attention_type: str,
         attention_dropout: float = None,
+        force_disable_fp8=False,
     ):
         self.config = config
+        self.force_disable_fp8 = force_disable_fp8
 
         assert self.config.context_parallel_size == 1, "Context parallelism not supported yet!"
 
@@ -294,7 +323,9 @@ class IntelTEDotProductAttention(te.FusedAttention):
         causal = True
         attn_mask = None
 
-        context_layer = super().forward(q, k, v, attn_mask, causal, "None")
+        ctx = te.fp8_autocast(enabled=False) if self.force_disable_fp8 else nullcontext()
+        with ctx:
+            context_layer = super().forward(q, k, v, attn_mask, causal, "None")
 
         # [b, np, sq, hn] --> [sq, b, np, hn]
         context_layer = context_layer.permute(2, 0, 1, 3).contiguous()
@@ -304,6 +335,33 @@ class IntelTEDotProductAttention(te.FusedAttention):
         context_layer = context_layer.view(*new_context_layer_shape)
 
         return context_layer
+
+
+class IntelTEDotProductAttentionFp8Disabled(IntelTEDotProductAttention):
+    """
+    Wrapper for the Intel Transformer-Engine's `FusedAttention` layer with force-disabled FP8.
+
+    Note that if Megatron's parallel_state has not been initialized yet, the
+    tp_group and cp_group passed to TE will be None and must be set later
+    via set_tensor_parallel_group() and set_context_parallel_group().
+    """
+
+    def __init__(
+        self,
+        config: TransformerConfig,
+        layer_number: int,
+        attn_mask_type: AttnMaskType,
+        attention_type: str,
+        attention_dropout: float = None,
+    ):
+        super().__init__(
+            config=config,
+            layer_number=layer_number,
+            attn_mask_type=attn_mask_type,
+            attention_type=attention_type,
+            attention_dropout=attention_dropout,
+            force_disable_fp8=True,
+        )
 
 
 class IntelTEDelayedScaling(te.recipe.DelayedScaling):

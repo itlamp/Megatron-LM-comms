@@ -20,8 +20,10 @@ try:
     from megatron.core.transformer.custom_layers.intel_transformer_engine import (
         IntelTEColumnParallelLinear,
         IntelTEDotProductAttention,
+        IntelTEDotProductAttentionFp8Disabled,
         IntelTENorm,
         IntelTERowParallelLinear,
+        IntelTERowParallelLinearFp8Disabled,
     )
 except:
     pass
@@ -65,7 +67,10 @@ def get_gpt_layer_with_transformer_engine_spec(
     fp8_coverage: dict = {},
 ) -> ModuleSpec:
     mlp = _get_mlp_module_spec(
-        use_te=True, num_experts=num_experts, moe_grouped_gemm=moe_grouped_gemm, fp8_coverage=fp8_coverage,
+        use_te=True,
+        num_experts=num_experts,
+        moe_grouped_gemm=moe_grouped_gemm,
+        fp8_coverage=fp8_coverage,
     )
 
     use_intel_te = not is_real_cuda_device_available()
@@ -74,8 +79,12 @@ def get_gpt_layer_with_transformer_engine_spec(
             from intel_transformer_engine.utils import is_gaudi3
         except:
             from habana_transformer_engine.utils import is_gaudi3
-        if is_gaudi3() and enable_fsdpa and fp8_coverage.get('attention', True):
-            core_attention_class = IntelTEDotProductAttention
+        if is_gaudi3() and enable_fsdpa:
+            core_attention_class = (
+                IntelTEDotProductAttention
+                if fp8_coverage.get('attention', True)
+                else IntelTEDotProductAttentionFp8Disabled
+            )
         elif enable_fsdpa:
             core_attention_class = FusedDotProductAttention
         else:
@@ -169,7 +178,10 @@ def get_gpt_layer_local_spec(
 
 # Helper function to get module spec for MLP/MoE
 def _get_mlp_module_spec(
-    use_te: bool = True, num_experts: int = None, moe_grouped_gemm: bool = False, fp8_coverage: dict = {}
+    use_te: bool = True,
+    num_experts: int = None,
+    moe_grouped_gemm: bool = False,
+    fp8_coverage: dict = {},
 ) -> ModuleSpec:
     if num_experts is None:
         # Dense MLP w/ or w/o TE modules.
@@ -179,7 +191,11 @@ def _get_mlp_module_spec(
                 linear_fc2 = TERowParallelLinear
             else:
                 linear_fc1 = IntelTEColumnParallelLinear
-                linear_fc2 = IntelTERowParallelLinear if fp8_coverage.get('mlp_row_parallel', True) else RowParallelLinear
+                linear_fc2 = (
+                    IntelTERowParallelLinear
+                    if fp8_coverage.get('mlp_row_parallel', True)
+                    else IntelTERowParallelLinearFp8Disabled
+                )
         else:
             linear_fc1 = ColumnParallelLinear
             linear_fc2 = RowParallelLinear
