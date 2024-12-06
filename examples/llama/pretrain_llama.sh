@@ -57,6 +57,7 @@ FP8_FORMAT=${HL_FP8_FORMAT:-hybrid} # hybrid or e5m2
 FP8_MARGIN=${HL_FP8_MARGIN:-0}
 FP8_AMAX_COMPUTE_ALGO=${HL_FP8_AMAX_COMPUTE_ALGO:-max} # max or most_recent
 USE_TORCH_COMPILE=${HL_USE_TORCH_COMPILE:-0}
+USE_TORCH_COMPILED_AUTOGRAD=${HL_USE_TORCH_COMPILED_AUTOGRAD:-0}
 USE_LAZY_MODE=${HL_USE_LAZY_MODE:-1}
 SKIP_TRAIN=${HL_SKIP_TRAIN:-0}
 NUM_WORKERS=${HL_NUM_WORKERS:-2}
@@ -73,11 +74,6 @@ fi
 
 if [[ "${TRANSFORMER_IMPL}" = "local" && "${FP8}" -eq 1 ]]; then
     echo "fp8 is not supported with local transformer implementation"
-    exit 1
-fi
-
-if [[ "$USE_LAZY_MODE" = 1 && "$USE_TORCH_COMPILE" = 1 ]]; then
-    echo "Cannot use lazy(HL_USE_LAZY_MODE) and torch.compile(HL_USE_TORCH_COMPILE) modes together"
     exit 1
 fi
 
@@ -332,6 +328,7 @@ CMD="${CMD} \
     --lr-warmup-iters ${LR_WARMUP_ITERS} \
     --min-lr ${MIN_LR} \
     --use-torch-compile=${USE_TORCH_COMPILE} \
+    --use-torch-compiled-autograd=${USE_TORCH_COMPILED_AUTOGRAD} \
     --use-fused-sdpa-with-recompute ${USE_FUSED_SDPA_WITH_RECOMPUTE} \
     --use-fused-sdpa ${USE_FUSED_SDPA} \
     --use-fused-rmsnorm ${USE_FUSED_RMSNORM} \

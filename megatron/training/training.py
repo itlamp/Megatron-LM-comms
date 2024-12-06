@@ -299,6 +299,11 @@ def pretrain(train_valid_test_dataset_provider,
     if not args.skip_train:
         print_rank_0('training ...')
 
+        if args.use_torch_compiled_autograd:
+            torch._C._set_autograd_fallback_mode("nothing")
+            config.enable_compiled_autograd = True
+            print_rank_0('Compiled Autograd enabled')
+
         if args.dataloader_type == 'cyclic' and args.retro_project_dir:
             assert args.retro_cyclic_train_iters is not None
             args.train_iters = args.retro_cyclic_train_iters

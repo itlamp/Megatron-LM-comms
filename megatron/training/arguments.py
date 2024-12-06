@@ -639,6 +639,15 @@ def validate_args(args, defaults={}):
         if args.rank == 0:
             print(f"{is_gaudi3()=}")
 
+    if is_lazy_mode() and args.use_torch_compile:
+        raise RuntimeError('Cannot use lazy(PT_HPU_LAZY_MODE=1) and torch.compile(--use-torch-compile) modes together')
+
+    if is_lazy_mode() and args.use_torch_compiled_autograd:
+        raise RuntimeError('Cannot use lazy(PT_HPU_LAZY_MODE=1) and torch Compiled Autograd (--use-torch-compiled-autograd) modes together')
+
+    if not args.use_torch_compile and args.use_torch_compiled_autograd:
+        raise RuntimeError('Torch Compiled Autograd (--use-torch-compiled-autograd) enabled but without t.compile (--use-torch-compile)')
+
     # Print arguments.
     _print_args("arguments", args)
 
@@ -1932,5 +1941,10 @@ def _add_pytorch_args(parser):
                        type=lambda x: x.lower() in ['true', '1'],
                        default=False,
                        help='Enable model compilation using torch.compile')
+
+    group.add_argument('--use-torch-compiled-autograd',
+                       type=lambda x: x.lower() in ['true', '1'],
+                       default=False,
+                       help='Enable torch compiled autograd')
 
     return parser
