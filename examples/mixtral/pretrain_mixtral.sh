@@ -188,7 +188,7 @@ TOTAL_TOKENS=$((250000 * $TOKENS_IN_BATCH))  # ~1T tokens
 # PATHs
 
 if [[ -z "$MEGATRON_LM_ROOT" ]]; then
-    MEGATRON_LM_ROOT=$(realpath $(dirname $0)/../../../)
+    MEGATRON_LM_ROOT=$(realpath $(dirname $0)/../../)
 fi
 
 if [[ -z "$TOKENIZER_MODEL" ]]; then
