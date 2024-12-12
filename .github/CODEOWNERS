@@ -14,3 +14,4 @@
 # the repo. Unless a later match takes precedence,
 # below owners will be requested for review when someone opens a pull request.
 * @polisettyvarma
+* @deepvars
