@@ -290,6 +290,7 @@ class IntelTEDotProductAttention(te.FusedAttention):
     ):
         self.config = config
         self.force_disable_fp8 = force_disable_fp8
+        self.use_fast_softmax = "fast" if config.use_fast_softmax else "None"
 
         assert self.config.context_parallel_size == 1, "Context parallelism not supported yet!"
 
@@ -325,7 +326,7 @@ class IntelTEDotProductAttention(te.FusedAttention):
 
         ctx = te.fp8_autocast(enabled=False) if self.force_disable_fp8 else nullcontext()
         with ctx:
-            context_layer = super().forward(q, k, v, attn_mask, causal, "None")
+            context_layer = super().forward(q, k, v, attn_mask, causal, self.use_fast_softmax)
 
         # [b, np, sq, hn] --> [sq, b, np, hn]
         context_layer = context_layer.permute(2, 0, 1, 3).contiguous()
