@@ -23,7 +23,7 @@ from megatron.core.transformer.identity_op import IdentityFuncOp, IdentityOp
 from megatron.core.transformer.module import MegatronModule
 from megatron.core.transformer.spec_utils import ModuleSpec, build_module
 from megatron.core.transformer.transformer_config import TransformerConfig
-from megatron.core.utils import divide
+from megatron.core.utils import divide, is_real_cuda_device_available
 
 from .enums import AttnMaskType
 from .transformer_config import TransformerConfig
@@ -152,16 +152,33 @@ class Attention(MegatronModule, ABC):
         if attn_mask_type is None:
             attn_mask_type = self.attn_mask_type
         attn_mask_type = torch.tensor([attn_mask_type.value], dtype=torch.int)
-        hidden_states = tensor_parallel.checkpoint(
-            custom_forward,
-            False,
-            query,
-            key,
-            value,
-            attention_mask,
-            rotary_pos_emb,
-            attn_mask_type,
-        )
+
+        if self.config.fp8 and not is_real_cuda_device_available():
+            from intel_transformer_engine.distributed import checkpoint as te_checkpoint
+
+            hidden_states = te_checkpoint(
+                custom_forward,
+                False,
+                tensor_parallel.random.get_cuda_rng_tracker,
+                parallel_state.get_tensor_model_parallel_group(),
+                query,
+                key,
+                value,
+                attention_mask,
+                rotary_pos_emb,
+                attn_mask_type,
+            )
+        else:
+            hidden_states = tensor_parallel.checkpoint(
+                custom_forward,
+                False,
+                query,
+                key,
+                value,
+                attention_mask,
+                rotary_pos_emb,
+                attn_mask_type,
+            )
 
         return hidden_states
 
