@@ -312,6 +312,7 @@ Here we provide some general rules to get better performance:
 5. Enable Context Parallelism for long context training.
     - The efficiency of CP largely depends on whether its communication can be overlapped with computation.
     - Emperically, use CP when sequence length >= 8K.
+6. To measure roofline model performance use `--moe-expert-capacity-factor 1.0 --moe-pad-expert-input-to-capacity` which simulates perfect uniform token distribution. Other training methods, such as capacity bins, may converge to this performance within a few epochs by optimizing aux/z-loss. Please keep in mind, that the uniform distribution is not guaranteed and depends on used dataset characteristics.
 
 
 ### End-to-End Training Practice

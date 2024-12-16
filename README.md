@@ -1,13 +1,12 @@
 # LLM for PyTorch
 
 This directory provides scripts to train the GPT-based models in the Megatron-LM repository on Intel® Gaudi® 2 & Gaudi® 3 AI accelerators.
-Before you get started, make sure to review the [Supported Configuration](#supported-configuration).
+Before you get started, make sure to review the [Supported Configurations](#supported-configurations).
 
 ## Table of Contents
 * [Megatron Overview](#megatron-overview)
 * [Setup](#setup)
-* [Supported Recipes](#supported-recipes)
-* [Supported Configuration](#supported-configuration)
+* [Supported Configurations](#supported-configurations)
 * [Changelog](#changelog)
 * [Known Issues](#known-issues)
 
@@ -76,20 +75,15 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
   ```
 
 
-# Supported Recipes
-| Recipe                                                                          | Mode        |
-| --------------------------------------------------------------------------------| ----------- |
-| [LLaMA 3.1](examples/llama/README.md)                                           | Pretraining |
-| [Mixtral 8x7B](examples/mixtral/README.md)                                      | Pretraining |
+# Supported Configurations
+| Model                                       | Mode        | Intel Gaudi software Version | PyTorch Version | Validated on Gaudi 2 | Validated on Gaudi 3 |
+| --------------------------------------------| ----------- | ---------------------------- | --------------- | -------------------- | -------------------- |
+| [LLaMA 3.1](examples/llama/README.md)       | Pretraining | 1.19.0                       | 2.5.1           | :heavy_check_mark:   | :heavy_check_mark:*  |
+| [Mixtral 8x7B](examples/mixtral/README.md)  | Pretraining | 1.19.0                       | 2.5.1           | :heavy_check_mark:** |                      |
 
+*Sporadic numerical instability can occur when training with fp8 precision.
 
-
-# Supported Configuration
-| Validated on  | Intel Gaudi software Version | PyTorch Version | Mode        |
-|---------------|------------------------------|-----------------|-------------|
-| Gaudi 2       | 1.19.0                       | 2.5.1           | Pretraining |
-| Gaudi 3       | 1.19.0                       | 2.5.1           | Pretraining |
-
+**Only BF16 configurations are currently enabled.
 
 # Changelog
 ## 1.19.0
@@ -97,7 +91,7 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
  - Added LLaMA 3.1 support and set as default.
  - Added Megatron-LM to Hugging Face LLaMA and Mixtral checkpoint conversion support. Usage example is available [here](./tools/checkpoint/README.md#llama-convert-megatron-lm-to-hugging-face-checkpoint).
  - Added Hugging Face to Megatron-LM LLaMA and Mixtral checkpoint conversion support. Usage example is available [here](./tools/checkpoint/README.md#llama-convert-hugging-face-checkpoint-to-megatron-lm).
- - Added Mixtral 8x7b BF16 support (preview version) [here](./megatron/core/transformer/moe/README.md#capacity-bins---performance-optimization-in-dropless-scenario).
+ - Added Mixtral 8x7b BF16 support (preview version) [here](./examples/mixtral/README.md).
 
 ## 1.18.0
  - Initial release.
