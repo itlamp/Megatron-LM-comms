@@ -1,3 +1,4 @@
+# Copyright (C) 2024 Intel Corporation
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
 # Parts of the code here are adapted from PyTorch
@@ -405,13 +406,16 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
         ctx.sequence_parallel = sequence_parallel
         ctx.wgrad_deferral_limit = wgrad_deferral_limit
         ctx.grad_output_buffer = grad_output_buffer
+        buffer = None
 
         if sequence_parallel:
             world_size = get_tensor_model_parallel_world_size()
             dim_size = list(input.size())
             dim_size[0] = dim_size[0] * world_size
 
-            all_gather_buffer = get_global_memory_buffer().get_tensor(dim_size, input.dtype, "mpu")
+            all_gather_buffer, buffer = get_global_memory_buffer().get_tensor_with_buffer(
+                dim_size, input.dtype, "mpu"
+            )
             torch.distributed._all_gather_base(
                 all_gather_buffer, input, group=get_tensor_model_parallel_group()
             )
@@ -422,11 +426,11 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
         output = torch.matmul(total_input, weight.t())
         if bias is not None:
             output = output + bias
-        return output
+        return output, buffer
 
     @staticmethod
     @custom_bwd
-    def backward(ctx, grad_output):
+    def backward(ctx, grad_output, grad_buffer):
         input, weight = ctx.saved_tensors
         use_bias = ctx.use_bias
         grad_output_buffer = ctx.grad_output_buffer
@@ -444,7 +448,7 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
                 dim_size = list(input.size())
                 dim_size[0] = dim_size[0] * world_size
 
-                all_gather_buffer = get_global_memory_buffer().get_tensor(
+                all_gather_buffer, _ = get_global_memory_buffer().get_tensor_with_buffer(
                     dim_size, input.dtype, "mpu"
                 )
                 handle = torch.distributed._all_gather_base(
@@ -895,23 +899,46 @@ class ColumnParallelLinear(torch.nn.Module):
 
         allreduce_dgrad = False if self.explicit_expert_comm else self.allreduce_dgrad
 
-        output_parallel = self._forward_impl(
-            input=input_parallel,
-            weight=weight,
-            bias=bias,
-            gradient_accumulation_fusion=self.gradient_accumulation_fusion,
-            async_grad_allreduce=allreduce_dgrad,
-            sequence_parallel=False if self.explicit_expert_comm else self.sequence_parallel,
-            grad_output_buffer=(
-                self.grad_output_buffer if self.config.defer_embedding_wgrad_compute else None
-            ),
-            wgrad_deferral_limit=(
-                self.config.wgrad_deferral_limit
-                if self.config.defer_embedding_wgrad_compute
-                else None
-            ),
-            allreduce_dgrad=allreduce_dgrad,
-        )
+        if not weight.requires_grad:
+            output_parallel = self._forward_impl(
+                input=input_parallel,
+                weight=weight,
+                bias=bias,
+                gradient_accumulation_fusion=self.gradient_accumulation_fusion,
+                async_grad_allreduce=allreduce_dgrad,
+                sequence_parallel=False if self.explicit_expert_comm else self.sequence_parallel,
+                grad_output_buffer=(
+                    self.grad_output_buffer if self.config.defer_embedding_wgrad_compute else None
+                ),
+                wgrad_deferral_limit=(
+                    self.config.wgrad_deferral_limit
+                    if self.config.defer_embedding_wgrad_compute
+                    else None
+                ),
+                allreduce_dgrad=allreduce_dgrad,
+            )
+        else:
+            # linear_with_grad_accumulation_and_async_allreduce, will assign global buffer
+            output_parallel, buffer = self._forward_impl(
+                input=input_parallel,
+                weight=weight,
+                bias=bias,
+                gradient_accumulation_fusion=self.gradient_accumulation_fusion,
+                async_grad_allreduce=allreduce_dgrad,
+                sequence_parallel=False if self.explicit_expert_comm else self.sequence_parallel,
+                grad_output_buffer=(
+                    self.grad_output_buffer if self.config.defer_embedding_wgrad_compute else None
+                ),
+                wgrad_deferral_limit=(
+                    self.config.wgrad_deferral_limit
+                    if self.config.defer_embedding_wgrad_compute
+                    else None
+                ),
+                allreduce_dgrad=allreduce_dgrad,
+            )
+            if buffer is not None:
+                get_global_memory_buffer().set_buffer(input_parallel.dtype, "mpu", buffer)
+
         if self.gather_output:
             # All-gather across the partitions.
             assert not self.sequence_parallel
@@ -1105,16 +1132,30 @@ class RowParallelLinear(torch.nn.Module):
 
         allreduce_dgrad = False
 
-        output_parallel = self._forward_impl(
-            input=input_parallel,
-            weight=self.weight,
-            bias=None,
-            gradient_accumulation_fusion=self.gradient_accumulation_fusion,
-            async_grad_allreduce=allreduce_dgrad,
-            sequence_parallel=False,
-            grad_output_buffer=None,
-            allreduce_dgrad=allreduce_dgrad,
-        )
+        if not self.weight.requires_grad:
+            output_parallel = self._forward_impl(
+                input=input_parallel,
+                weight=self.weight,
+                bias=None,
+                gradient_accumulation_fusion=self.gradient_accumulation_fusion,
+                async_grad_allreduce=allreduce_dgrad,
+                sequence_parallel=False,
+                grad_output_buffer=None,
+                allreduce_dgrad=allreduce_dgrad,
+            )
+        else:
+            output_parallel, buffer = self._forward_impl(
+                input=input_parallel,
+                weight=self.weight,
+                bias=None,
+                gradient_accumulation_fusion=self.gradient_accumulation_fusion,
+                async_grad_allreduce=allreduce_dgrad,
+                sequence_parallel=False,
+                grad_output_buffer=None,
+                allreduce_dgrad=allreduce_dgrad,
+            )
+            if buffer is not None:
+                get_global_memory_buffer().set_buffer(input_parallel.dtype, "mpu", buffer)
 
         # All-reduce across all the partitions.
         if self.explicit_expert_comm:

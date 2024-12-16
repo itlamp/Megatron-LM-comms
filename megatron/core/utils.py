@@ -96,6 +96,21 @@ class GlobalMemoryBuffer:
 
         return self.buffer[(name, dtype)][0:required_len].view(*tensor_shape)
 
+    def get_tensor_with_buffer(self, tensor_shape, dtype, name):
+        required_len = reduce(operator.mul, tensor_shape, 1)
+        if (
+            self.buffer.get((name, dtype), None) is None
+            or self.buffer[(name, dtype)].numel() < required_len
+        ):
+            buffer = torch.empty(
+                required_len, dtype=dtype, device=torch.cuda.current_device(), requires_grad=False
+            )
+            return buffer.view(*tensor_shape), buffer
+        return self.buffer[(name, dtype)][0:required_len].view(*tensor_shape), None
+
+    def set_buffer(self, dtype, name, buffer):
+        self.buffer[(name, dtype)] = buffer
+
 
 def _kernel_make_viewless_tensor(inp, requires_grad):
     '''Make a viewless tensor.
