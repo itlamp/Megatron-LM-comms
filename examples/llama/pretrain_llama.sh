@@ -259,6 +259,7 @@ fi
 
 # Setting the environment variables
 PT_HPU_GPU_MIGRATION=1
+PT_TE_ENFORCE_BF16_AMAX_REDUCTION=${HL_FP8_ENFORCE_BF16_AMAX_REDUCTION:-1}
 
 # Set training command
 CMD=""
@@ -268,6 +269,7 @@ if [[ "${LAUNCHER_TYPE}" = "mpirun" ]]; then
     CMD="${CMD} -n ${NUM_DEVICES}"
     CMD="${CMD} --bind-to none"
     CMD="${CMD} -x PT_HPU_GPU_MIGRATION=${PT_HPU_GPU_MIGRATION}"
+    CMD="${CMD} -x PT_TE_ENFORCE_BF16_AMAX_REDUCTION=${PT_TE_ENFORCE_BF16_AMAX_REDUCTION}"
     if [[ "${NUM_NODES}" -ne "1" ]]; then
         CMD="${CMD} -hostfile ${HOSTSFILE}"
         CMD="${CMD} -x MASTER_ADDR=$(head -n 1 "${HOSTSFILE}" | sed -n s/[[:space:]]slots.*//p)"
