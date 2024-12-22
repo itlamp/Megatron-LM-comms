@@ -46,7 +46,7 @@ from megatron.core.models.gpt.gpt_layer_specs import (
 
 stimer = StragglerDetector()
 
-def model_provider(pre_process=True, post_process=True) -> Union[GPTModel, megatron.legacy.model.GPTModel]:
+def model_provider(pre_process=True, post_process=True, parallel_output=True) -> Union[GPTModel, megatron.legacy.model.GPTModel]:
     """Builds the model.
 
     If you set the use_legacy_models to True, it will return the legacy GPT model and if not the mcore GPT model.
@@ -79,7 +79,7 @@ def model_provider(pre_process=True, post_process=True) -> Union[GPTModel, megat
         model = megatron.legacy.model.GPTModel(
             config,
             num_tokentypes=0,
-            parallel_output=True,
+            parallel_output=parallel_output,
             pre_process=pre_process,
             post_process=post_process,
         )
@@ -131,7 +131,7 @@ def model_provider(pre_process=True, post_process=True) -> Union[GPTModel, megat
                 pre_process=pre_process,
                 post_process=post_process,
                 fp16_lm_cross_entropy=args.fp16_lm_cross_entropy,
-                parallel_output=True,
+                parallel_output=parallel_output,
                 share_embeddings_and_output_weights=not args.untie_embeddings_and_output_weights,
                 position_embedding_type=args.position_embedding_type,
                 rotary_percent=args.rotary_percent,
