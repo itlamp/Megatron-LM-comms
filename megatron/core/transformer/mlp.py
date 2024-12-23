@@ -92,6 +92,8 @@ class MLP(MegatronModule):
             tp_comm_buffer_name='fc2',
         )
 
+        self.asynch_p = config.asynch_p
+
     def forward(self, hidden_states):
 
         # [s, b, 4 * h/p]
@@ -126,7 +128,7 @@ class MLP(MegatronModule):
                 intermediate_parallel = self.activation_func(intermediate_parallel)
 
         # [s, b, h]
-        output, output_bias = self.linear_fc2(intermediate_parallel)
+        output, output_bias = self.linear_fc2(intermediate_parallel, self.asynch_p)
 
         return output, output_bias
 

@@ -164,6 +164,9 @@ class TransformerLayer(MegatronModule, BaseTransformerLayer):
         # self.bias_dropout_add_exec_handler = nullcontext if use_nvfuser else torch.enable_grad
         self.bias_dropout_add_exec_handler = torch.enable_grad
 
+        self.residlayer_1 = ResidCloneGrad()
+        self.residlayer_2 = ResidCloneGrad()
+
     def _get_layer_offset(self):
         return get_transformer_layer_offset(self.config)
 
@@ -217,6 +220,8 @@ class TransformerLayer(MegatronModule, BaseTransformerLayer):
             packed_seq_params=packed_seq_params,
         )
 
+        residual = self.residlayer_1.apply(residual)
+
         if self.use_pre_norm:
             # TODO: could we move `bias_dropout_add_exec_handler` itself
             # inside the module provided in the `bias_dropout_add_spec` module?
@@ -266,6 +271,7 @@ class TransformerLayer(MegatronModule, BaseTransformerLayer):
 
         # MLP.
         mlp_output_with_bias = self.mlp(pre_mlp_layernorm_output)
+        residual = self.residlayer_2.apply(residual)
 
         if self.use_pre_norm:
             # TODO: could we move `bias_dropout_add_exec_handler` itself
@@ -389,3 +395,15 @@ def get_transformer_layer_offset(config: TransformerConfig):
             offset = 0
 
     return offset
+
+class ResidCloneGrad(torch.autograd.Function):
+    """DropComm layer applies masking to simulate drop of communication between TP ranks (backward).
+    """
+
+    @staticmethod
+    def forward(ctx, residual):
+        return residual
+    
+    @staticmethod
+    def backward(ctx, g_residual):
+       return g_residual.clone()

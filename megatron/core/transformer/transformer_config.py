@@ -369,6 +369,8 @@ class TransformerConfig(ModelParallelConfig):
     external_cuda_graph: bool = False
     """When set to true, TransformerLayer layers are swapped with user provided CUDA graphs."""
 
+    asynch_p: int = 1
+
     enable_compiled_autograd: bool = False
     """"When set to true, enable compiled autograd"""
 
