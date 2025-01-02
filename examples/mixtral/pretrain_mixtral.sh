@@ -63,6 +63,7 @@ MOE_CAPACITY_BINS_MAX_OVERHEAD_FACTOR=${HL_MOE_CAPACITY_BINS_MAX_OVERHEAD_FACTOR
 
 USE_LAZY_MODE=${HL_USE_LAZY_MODE:-1}
 USE_TORCH_COMPILE=${HL_USE_TORCH_COMPILE:-0}
+USE_TORCH_COMPILED_AUTOGRAD=${HL_USE_TORCH_COMPILED_AUTOGRAD:-0}
 
 USE_FUSED_SDPA=${HL_USE_FUSED_SDPA:-1}
 USE_FUSED_SDPA_WITH_RECOMPUTE=${HL_USE_FUSED_SDPA_WITH_RECOMPUTE:-0}
@@ -154,11 +155,6 @@ if [ -z "${MOE_EP}" ]; then
   else
       MOE_EP=${MOE_NUM_EXPERTS}
   fi
-fi
-
-if [[ "$USE_LAZY_MODE" = 1 && "$USE_TORCH_COMPILE" = 1 ]]; then
-    echo "Cannot use lazy(HL_USE_LAZY_MODE) and torch.compile(HL_USE_TORCH_COMPILE) modes together"
-    exit 1
 fi
 
 if [[ $MOE_NUM_CAPACITY_BINS -gt 0 ]]; then
@@ -289,6 +285,7 @@ MLM_SCRIPT="${MEGATRON_LM_ROOT}/pretrain_gpt.py"
 CMD="${CMD} \
     python ${MLM_SCRIPT} \
     --use-torch-compile ${USE_TORCH_COMPILE} \
+    --use-torch-compiled-autograd ${USE_TORCH_COMPILED_AUTOGRAD} \
     --use-mcore-models \
     --disable-bias-linear \
     --seq-length ${SEQ_LEN} \
