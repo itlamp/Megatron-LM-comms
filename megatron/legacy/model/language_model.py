@@ -1,4 +1,3 @@
-# Copyright (C) 2024 Intel Corporation
 # Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 
 """Transformer based language model."""
@@ -10,7 +9,6 @@ from megatron.training import get_args
 from megatron.core import mpu, tensor_parallel
 from megatron.core.enums import ModelType
 from megatron.core.models.common.embeddings.rotary_pos_embedding import RotaryEmbedding
-from megatron.core.parallel_state import get_global_memory_buffer
 
 from .enums import AttnMaskType, LayerType
 from .module import MegatronModule
@@ -33,7 +31,7 @@ def parallel_lm_logits(input_, word_embeddings_weight, parallel_output,
         allreduce_dgrad = False
 
     # Matrix multiply.
-    logits_parallel, buffer = tensor_parallel.linear_with_grad_accumulation_and_async_allreduce(
+    logits_parallel = tensor_parallel.linear_with_grad_accumulation_and_async_allreduce(
         input=input_parallel,
         weight=word_embeddings_weight,
         bias=bias,
@@ -43,8 +41,6 @@ def parallel_lm_logits(input_, word_embeddings_weight, parallel_output,
         grad_output_buffer=None,
         allreduce_dgrad=allreduce_dgrad,
     )
-    if buffer is not None:
-        get_global_memory_buffer().set_buffer(input_parallel.dtype, "mpu", buffer)
     # Gather if needed.
 
     if parallel_output:
