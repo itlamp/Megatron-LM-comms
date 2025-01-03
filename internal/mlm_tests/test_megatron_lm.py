@@ -189,7 +189,7 @@ def test_copyright_header(file_path: Union[str, Path], current_year: str, upstre
                                       file_path))
         subprocess.check_output(f"cd {mlm_root_dir}", shell=True, encoding="ascii")
         cmd = f"git diff {upstream_last_commit} {relative_file_path}"
-        out = subprocess.check_output(cmd, shell=True, encoding="ascii")
+        out = subprocess.check_output(cmd, shell=True)
         subprocess.check_output(f"cd -", shell=True, encoding="ascii")
         if not out:
             return True
