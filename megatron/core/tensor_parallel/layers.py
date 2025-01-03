@@ -1,3 +1,4 @@
+# Copyright (C) 2025 Intel Corporation
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
 # Parts of the code here are adapted from PyTorch
@@ -411,7 +412,9 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
             dim_size = list(input.size())
             dim_size[0] = dim_size[0] * world_size
 
-            all_gather_buffer = get_global_memory_buffer().get_tensor(dim_size, input.dtype, "mpu")
+            all_gather_buffer = get_global_memory_buffer().get_tensor_without_assignment(
+                dim_size, input.dtype, "mpu"
+            )
             torch.distributed._all_gather_base(
                 all_gather_buffer, input, group=get_tensor_model_parallel_group()
             )
@@ -444,7 +447,7 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
                 dim_size = list(input.size())
                 dim_size[0] = dim_size[0] * world_size
 
-                all_gather_buffer = get_global_memory_buffer().get_tensor(
+                all_gather_buffer = get_global_memory_buffer().get_tensor_without_assignment(
                     dim_size, input.dtype, "mpu"
                 )
                 handle = torch.distributed._all_gather_base(
@@ -912,6 +915,15 @@ class ColumnParallelLinear(torch.nn.Module):
             ),
             allreduce_dgrad=allreduce_dgrad,
         )
+        # linear_with_grad_accumulation_and_async_allreduce, will assign global buffer
+        if (
+            False if self.explicit_expert_comm else self.sequence_parallel
+        ) and weight.requires_grad:
+            world_size = get_tensor_model_parallel_world_size()
+            dim_size = list(input_parallel.size())
+            dim_size[0] = dim_size[0] * world_size
+            get_global_memory_buffer().set_buffer(dim_size, input_parallel.dtype, "mpu")
+
         if self.gather_output:
             # All-gather across the partitions.
             assert not self.sequence_parallel

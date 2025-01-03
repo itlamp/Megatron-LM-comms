@@ -1,3 +1,4 @@
+# Copyright (C) 2025 Intel Corporation
 # Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 
 """Transformer based language model."""
@@ -9,6 +10,7 @@ from megatron.training import get_args
 from megatron.core import mpu, tensor_parallel
 from megatron.core.enums import ModelType
 from megatron.core.models.common.embeddings.rotary_pos_embedding import RotaryEmbedding
+from megatron.core.parallel_state import get_global_memory_buffer
 
 from .enums import AttnMaskType, LayerType
 from .module import MegatronModule
@@ -41,6 +43,12 @@ def parallel_lm_logits(input_, word_embeddings_weight, parallel_output,
         grad_output_buffer=None,
         allreduce_dgrad=allreduce_dgrad,
     )
+    if args.sequence_parallel:
+        world_size = mpu.get_tensor_model_parallel_world_size()
+        dim_size = list(input_parallel.size())
+        dim_size[0] = dim_size[0] * world_size
+        get_global_memory_buffer().set_buffer(dim_size, input_parallel.dtype, "mpu")
+
     # Gather if needed.
 
     if parallel_output:
