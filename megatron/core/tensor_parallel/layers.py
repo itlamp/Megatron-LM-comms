@@ -25,6 +25,7 @@ from megatron.core.parallel_state import (
     get_tensor_model_parallel_rank,
     get_tensor_model_parallel_world_size,
 )
+from megatron.core.transformer.transformer_config import apply_dtype_cast_wa
 
 from ..dist_checkpointing.mapping import ShardedStateDict
 from ..transformer.utils import make_sharded_tensors_for_checkpoint
@@ -459,6 +460,12 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
                 total_input = all_gather_buffer
             else:
                 total_input = input
+
+        # W/A for [SW-212054]
+        # TODO: [SW-215097] Remove when PT team responds to issue mentioned in JIRA ticket
+        if apply_dtype_cast_wa() and grad_output.dtype != weight.dtype:
+            grad_output = grad_output.to(weight.dtype)
+
         grad_input = grad_output.matmul(weight)
 
         if ctx.sequence_parallel and wgrad_compute:

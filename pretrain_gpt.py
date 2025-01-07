@@ -1,4 +1,4 @@
-# Copyright (C) 2024 Intel Corporation
+# © 2024-2025 Intel Corporation
 # Copyright (c) 2023, NVIDIA CORPORATION.  All rights reserved.
 """Pretrain GPT."""
 
@@ -30,6 +30,7 @@ from megatron.core.models.gpt import GPTModel
 from megatron.training import pretrain
 from megatron.core.utils import StragglerDetector
 from megatron.core.transformer.spec_utils import import_module
+from megatron.core.transformer.transformer_config import set_cag_dtype_cast_wa
 from megatron.training.utils import (
     get_batch_on_this_cp_rank,
     get_batch_on_this_tp_rank,
@@ -63,6 +64,9 @@ def model_provider(pre_process=True, post_process=True) -> Union[GPTModel, megat
         torch.use_deterministic_algorithms(True)
 
     print_rank_0('building GPT model ...')
+
+    set_cag_dtype_cast_wa(args.use_torch_compiled_autograd)
+
     # Experimental loading arguments from yaml
     if args.yaml_cfg is not None:
         config = core_transformer_config_from_yaml(args, "language_model")

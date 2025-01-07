@@ -1,4 +1,4 @@
-# Copyright (C) 2024 Intel Corporation
+# © 2024-2025 Intel Corporation
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
 import types
@@ -498,3 +498,16 @@ class TransformerConfig(ModelParallelConfig):
                 raise ValueError(
                     f'ffn_hidden_size: {self.ffn_hidden_size} must be divisible by extended_tp_size {extended_tp_size}'
                 )
+
+
+_APPLY_CAG_DTYPE_CAST_WA = False
+
+
+def set_cag_dtype_cast_wa(state):
+    global _APPLY_CAG_DTYPE_CAST_WA
+    _APPLY_CAG_DTYPE_CAST_WA = state
+
+
+def apply_dtype_cast_wa():
+    global _APPLY_CAG_DTYPE_CAST_WA
+    return _APPLY_CAG_DTYPE_CAST_WA
