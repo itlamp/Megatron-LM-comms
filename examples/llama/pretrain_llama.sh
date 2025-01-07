@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
+# Copyright (C) 2025 Habana Labs, Ltd. an Intel Company.
 
 set -ex
 
@@ -360,6 +360,10 @@ CMD="${CMD} \
 
 if [[ "${SEQ_PARALLEL}" -eq 1 ]]; then
     CMD="${CMD} --sequence-parallel"
+fi
+
+if [[ "${LLAMA_VER}" = "2" ]]; then
+     CMD="${CMD} --no-check-for-nan-in-loss-and-grad"
 fi
 
 if [[ "${USE_FUSED_SDPA}" = "1" || "${USE_FUSED_SDPA_WITH_RECOMPUTE}" = "1" ]]; then
