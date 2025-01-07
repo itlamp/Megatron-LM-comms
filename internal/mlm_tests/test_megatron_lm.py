@@ -203,13 +203,13 @@ def test_copyright_header(file_path: Union[str, Path], current_year: str, upstre
             file_has_header = any(
                 [
                     # e.g., "Copyright (C) 2025 Intel Corporation"
-                    bool(re.match(fr".*Copyright\s\(C\)\s{current_year}\sIntel Corporation", content)),
+                    bool(re.match(fr".*Copyright\s\(C\)\s{current_year}\sIntel Corporation", content, re.DOTALL)),
 
                     # e.g., "© 2008-2025 Intel Corporation"
-                    bool(re.match(fr".*©\s\d{{4}}-{current_year}\sIntel Corporation", content)),
+                    bool(re.match(fr".*©\s\d{{4}}-{current_year}\sIntel Corporation", content, re.DOTALL)),
 
                     # e.g., "© 2016, 2025 Intel Corporation"
-                    bool(re.match(fr".*©\s\d{{4}},\s{current_year}\sIntel Corporation", content)),
+                    bool(re.match(fr".*©\s\d{{4}},\s{current_year}\sIntel Corporation", content, re.DOTALL)),
 
                     # TODO: Check relevance and remove later.
                     # Not recommended
