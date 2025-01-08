@@ -167,7 +167,7 @@ if [[ $MOE_NUM_CAPACITY_BINS -gt 0 ]]; then
     MOE_PAD_EXPERT_INPUT_TO_CAPACITY=1
 fi
 
-if [[ "$HL_TOKEN_DISPATCHER_TYPE" != 'alltoall' ]]; then
+if [[ "$TOKEN_DISPATCHER_TYPE" != "alltoall" ]]; then
     echo "Unsupported token disptacher selected. Please use 'alltoall'."
     # TODO: SW-206636
     exit 1
