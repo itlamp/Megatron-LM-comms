@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Copyright (C) 2025 Habana Labs, Ltd. an Intel Company.
+# © 2024-2025 Intel Corporation.
 
 set -ex
 
@@ -261,6 +261,15 @@ fi
 PT_HPU_GPU_MIGRATION=1
 PT_TE_ENFORCE_BF16_AMAX_REDUCTION=${HL_FP8_ENFORCE_BF16_AMAX_REDUCTION:-1}
 
+if [[ -z "${HL_TE_LIMIT_GRAPH_SIZE}" ]]; then
+    # Limit TE graph size only for LLaMa 3.1 8B scenario
+    if [[ "${LLAMA_VER}" = "3.1" ]] && [[ "${LLAMA_MODEL_SIZE}" = "8" ]] && [[ ${DP} = 8 ]] && [[ $((NUM_NODES*DEVICES_PER_NODE)) = 8 ]]; then
+        PT_TE_LIMIT_GRAPH_SIZE=1
+    fi
+else
+    PT_TE_LIMIT_GRAPH_SIZE=${HL_TE_LIMIT_GRAPH_SIZE:-0}
+fi
+
 # Set training command
 CMD=""
 if [[ "${LAUNCHER_TYPE}" = "mpirun" ]]; then
@@ -270,6 +279,7 @@ if [[ "${LAUNCHER_TYPE}" = "mpirun" ]]; then
     CMD="${CMD} --bind-to none"
     CMD="${CMD} -x PT_HPU_GPU_MIGRATION=${PT_HPU_GPU_MIGRATION}"
     CMD="${CMD} -x PT_TE_ENFORCE_BF16_AMAX_REDUCTION=${PT_TE_ENFORCE_BF16_AMAX_REDUCTION}"
+    CMD="${CMD} -x PT_TE_LIMIT_GRAPH_SIZE=${PT_TE_LIMIT_GRAPH_SIZE}"
     if [[ "${NUM_NODES}" -ne "1" ]]; then
         CMD="${CMD} -hostfile ${HOSTSFILE}"
         CMD="${CMD} -x MASTER_ADDR=$(head -n 1 "${HOSTSFILE}" | sed -n s/[[:space:]]slots.*//p)"
