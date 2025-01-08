@@ -1,4 +1,4 @@
-# Copyright (C) 2024 Intel Corporation
+# © 2024-2025 Intel Corporation
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
 import math
@@ -302,25 +302,17 @@ def unpermute_with_padded_tokens(
     """
     # Ensure permuted_tokens is 2D
     assert permuted_tokens.dim() == 2, f"Got {permuted_tokens.dim()}D."
-
-    # Reshape and expand probabilities and indices to match permuted_tokens
-    probs = probs.view(-1).unsqueeze(-1)
-    indices = indices.view(-1, 1).expand(-1, permuted_tokens.shape[1])
+    if probs is not None:
+        # Reshape and expand probabilities and indices to match permuted_tokens
+        probs = probs.view(-1).unsqueeze(-1)
+        # Combine tokens with their probabilities
+        permuted_tokens = probs * permuted_tokens
+    indices = indices.flatten()
     assert (
-        permuted_tokens.shape == indices.shape
-    ), "Shape mismatch between permuted_tokens and indices."
-
-    # Combine tokens with their probabilities
-    combined_output = probs * permuted_tokens
-
-    # Prepare a tensor of zeros with the desired output shape
-    empty_tokens = torch.zeros(
-        restore_shape, dtype=combined_output.dtype, device=combined_output.device
-    )
-
+        permuted_tokens.shape[0] == indices.shape[0]
+    ), f"Shape mismatch between permuted_tokens and indices."
     # Scatter the combined tokens back to their original positions
-    unpermuted_tokens = torch.scatter_add(empty_tokens, 0, indices, combined_output)
-
+    unpermuted_tokens = moe_scatter_1d.apply(permuted_tokens, indices, restore_shape)
     return unpermuted_tokens
 
 
@@ -550,7 +542,7 @@ def save_token_distribution_tracker(
         tracker[name]['values'] = torch.zeros(
             values_shape, device=tokens_per_expert.device, dtype=tokens_per_expert.dtype
         )
-    tracker[name]['values'][layer_number - 1] += tokens_per_expert.clone().detach()
+    tracker[name]['values'][layer_number - 1] += tokens_per_expert.clone().detach().to(torch.long)
     tracker[name]['reduce_group'] = reduce_group
 
 
@@ -666,6 +658,29 @@ class moe_gather(torch.autograd.Function):
         )
         output.scatter_add_(0, map_, grad_output)
         return output, None, None
+
+
+class moe_scatter_1d(torch.autograd.Function):
+    """Scatter the input tensor based on the map tensor."""
+
+    @staticmethod
+    def forward(ctx, input_, map_, output_size_=None):
+        # ctx, unpermuted_tokens, indices, output_size
+        """Scatter the input tensor based on the map tensor."""
+        ctx.save_for_backward(map_)
+        # Prepare a tensor of zeros with the desired output shape
+        if output_size_ is not None:
+            output_ = torch.zeros(output_size_, dtype=input_.dtype, device=input_.device)
+        else:
+            output_ = torch.zeros_like(input_)
+        return output_.scatter_add_(0, map_, input_)
+
+    @staticmethod
+    def backward(ctx, grad_output):
+        """Gather the grad_output tensor based on the map tensor."""
+        map_ = ctx.saved_tensors[0]
+        grad_input = torch.index_select(grad_output, 0, map_)
+        return grad_input, None, None, None
 
 
 class moe_scatter(torch.autograd.Function):

@@ -1,4 +1,4 @@
-# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
+# © 2024-2025 Intel Corporation
 
 #! /bin/bash
 
@@ -165,6 +165,12 @@ if [[ $MOE_NUM_CAPACITY_BINS -gt 0 ]]; then
     echo "Using either Capacity Bins. Capacity factor value will be ignored. Token padding is done by default."
     MOE_EXPERT_CAPACITY_FACTOR=""
     MOE_PAD_EXPERT_INPUT_TO_CAPACITY=1
+fi
+
+if [[ "$HL_TOKEN_DISPATCHER_TYPE" != 'alltoall' ]]; then
+    echo "Unsupported token disptacher selected. Please use 'alltoall'."
+    # TODO: SW-206636
+    exit 1
 fi
 
 echo "Using Num Experts=${MOE_NUM_EXPERTS} with MoE EP=${MOE_EP}"

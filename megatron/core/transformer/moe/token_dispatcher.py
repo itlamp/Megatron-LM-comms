@@ -1,4 +1,4 @@
-# Copyright (C) 2024 Intel Corporation
+# © 2024-2025 Intel Corporation
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
 from abc import abstractmethod
@@ -156,7 +156,7 @@ class MoEAllGatherTokenDispatcher(MoETokenDispatcher):
                 )
                 local_indices = global_indices.masked_select(global_local_mask)
 
-            ## local_probs calculation
+            # local_probs calculation
             # max_prob: [S/TP*B, topk] -> global_probs: [S*B*EP, topk]
             global_probs = tensor_parallel.gather_from_sequence_parallel_region_to_moe(max_prob)
             self.local_probs = global_probs.masked_select(global_local_mask)
@@ -515,9 +515,6 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
         self.probs = probs
         assert probs.dim() == 2, "Expected 2D tensor for probs"
         assert indices.dim() == 2, "Expected 2D tensor for indices"
-
-        if self.fixed_expert_capacity:
-            self.capacity = self.probs.size(1)  # probs: [num_experts, capacity]
 
         hidden_states = hidden_states.view(-1, self.hidden_shape[-1])
 
