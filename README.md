@@ -86,6 +86,9 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
 **Only BF16 configurations are currently enabled.
 
 # Changelog
+## 1.20.0
+- Changed the default behavior of "accumulate_allreduce_grads_in_fp32" for bfloat16 dtype- instead performing gradient accumulation and all-reduce in fp32, for current configuration it is sufficient to do in bfloat16, But for the configs which has GradientAccummSteps * device_reduction > 256 we need to switch to fp32.
+
 ## 1.19.0
  - Added support for Gaudi 3.
  - Added LLaMA 3.1 support and set as default.

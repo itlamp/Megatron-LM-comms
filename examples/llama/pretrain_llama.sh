@@ -374,6 +374,7 @@ fi
 
 if [[ "${LLAMA_VER}" = "2" ]]; then
      CMD="${CMD} --no-check-for-nan-in-loss-and-grad"
+     CMD="${CMD} --accumulate-allreduce-grads-in-fp32"
 fi
 
 if [[ "${USE_FUSED_SDPA}" = "1" || "${USE_FUSED_SDPA_WITH_RECOMPUTE}" = "1" ]]; then
