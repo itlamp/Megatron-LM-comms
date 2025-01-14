@@ -15,7 +15,7 @@ from megatron.core.parallel_state import (
     get_tensor_and_expert_parallel_group,
 )
 from megatron.core.transformer.moe.capacity_bins import CapacityBins, optimize_bins
-from megatron.core.utils import is_real_cuda_device_available
+from megatron.core.utils import is_lazy_mode, is_real_cuda_device_available
 
 
 def switch_load_balancing_loss_func(
@@ -307,12 +307,20 @@ def unpermute_with_padded_tokens(
         probs = probs.view(-1).unsqueeze(-1)
         # Combine tokens with their probabilities
         permuted_tokens = probs * permuted_tokens
-    indices = indices.flatten()
-    assert (
-        permuted_tokens.shape[0] == indices.shape[0]
-    ), f"Shape mismatch between permuted_tokens and indices."
+
     # Scatter the combined tokens back to their original positions
-    unpermuted_tokens = moe_scatter_1d.apply(permuted_tokens, indices, restore_shape)
+    if is_lazy_mode():
+        indices = indices.flatten()
+        assert (
+            permuted_tokens.shape[0] == indices.shape[0]
+        ), f"Shape mismatch between permuted_tokens and indices."
+        unpermuted_tokens = moe_scatter_1d.apply(permuted_tokens, indices, restore_shape)
+    else:
+        indices = indices.view(-1, 1).expand(-1, permuted_tokens.shape[1])
+        assert (
+            permuted_tokens.shape == indices.shape
+        ), "Shape mismatch between permuted_tokens and indices."
+        unpermuted_tokens = moe_scatter.apply(permuted_tokens, indices, restore_shape)
     return unpermuted_tokens
 
 
