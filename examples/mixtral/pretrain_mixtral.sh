@@ -68,7 +68,7 @@ USE_TORCH_COMPILED_AUTOGRAD=${HL_USE_TORCH_COMPILED_AUTOGRAD:-0}
 USE_FUSED_SDPA=${HL_USE_FUSED_SDPA:-1}
 USE_FUSED_SDPA_WITH_RECOMPUTE=${HL_USE_FUSED_SDPA_WITH_RECOMPUTE:-0}
 USE_FUSED_RMSNORM=${HL_USE_FUSED_RMSNORM:-1}
-USE_FAST_SOFTMAX=${HL_USE_FAST_SOFTMAX:-0}
+USE_FAST_SOFTMAX=${HL_USE_FAST_SOFTMAX:-1}
 USE_FLASH_ATTN=${HL_USE_FLASH_ATTN:-0}
 
 CKP_ACT=${HL_CKP_ACT:-0}
@@ -171,6 +171,10 @@ if [[ "$TOKEN_DISPATCHER_TYPE" != "alltoall" ]]; then
     echo "Unsupported token disptacher selected. Please use 'alltoall'."
     # TODO: SW-206636
     exit 1
+fi
+
+if [[ "${USE_FUSED_SDPA}" = "1" || "${USE_FUSED_SDPA_WITH_RECOMPUTE}" = "1" ]]; then
+    CMD="${CMD} --no-create-attention-mask-in-dataloader"
 fi
 
 echo "Using Num Experts=${MOE_NUM_EXPERTS} with MoE EP=${MOE_EP}"
