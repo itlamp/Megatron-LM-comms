@@ -61,3 +61,5 @@ testsMap:
     stages:
       Run_mlm_examples_gpt3-175B-reduced-8x-bf16:
         filter: -t mlm-examples -m gpt3_mlm -k mlm-ci-gpt3-175B-8x-bf16 -x $WORK_ROOT/mlm_examples_gpt3-175B-8x-bf16  --mode ci -p $HABANA_SOFTWARE_STACK/pytorch-training-tests/tests/aurora
+      Run_mlm_examples_mcore_train_loop-8x-bf16:
+        filter: -t mlm-examples -m mcore_train_loop_mlm -k mlm-ci-mcore-train-loop-8x-bf16 -x $WORK_ROOT/mcore_train_loop_mlm  --mode ci -p $HABANA_SOFTWARE_STACK/pytorch-training-tests/tests/aurora
