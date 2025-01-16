@@ -1,6 +1,6 @@
-# © 2024-2025 Intel Corporation
+#!/bin/bash
 
-#! /bin/bash
+# © 2024-2025 Intel Corporation
 
 # -------------------------------------------
 # Mixtral model
@@ -76,8 +76,7 @@ RECOMPUTE_NUM_LAYERS=${HL_RECOMPUTE_NUM_LAYERS:-1}
 
 CHECKPOINT_SAVE=${HL_SAVE:-0}
 SAVE_INTERVAL=${HL_SAVE_INTERVAL:-2000}
-USE_DIST_CKPT=${HL_USE_DIST_CKPT:-0}
-DIST_CKPT_FORMAT=${HL_DIST_CKPT_FORMAT:-torch_dist}
+CKPT_FORMAT=${HL_CKPT_FORMAT:-torch} # torch, torch_dist and zarr
 OVERRIDE_OPT_PARAM_SCHEDULER=${HL_OVERRIDE_OPT_PARAM_SCHEDULER:-0}
 USE_CKPT_OPT_PARAM_SCHEDULER=${HL_USE_CKPT_OPT_PARAM_SCHEDULER:-0}
 NO_LOAD_STRICT=${HL_NO_LOAD_STRICT:-0}
@@ -211,7 +210,7 @@ if [ -z "$OUTPUT_DIR" ]; then
     if [ -z "$EXP_NAME" ]; then
         EXP_NAME="default"
     fi
-    OUTPUT_DIR=${OUTPUT_DIR_PREFIX}/out/mixtral_${MIXTRAL_MODEL}/${EXP_NAME}_nl${NUM_LAYERS}_hs${HIDDEN_SIZE}_ffn${FFN_HIDDEN_SIZE}_moe_exp${MOE_NUM_EXPERTS}_gb${GLOBAL_BATCH}_mb${MICRO_BATCH}_sp${SEQ_PARALLEL}_D${DP}_T${TP}_P${PP}_E${MOE_EP}_devices${NUM_DEVICES}_${RUNTIME}
+    OUTPUT_DIR=${OUTPUT_DIR_PREFIX}/out/mixtral_${MIXTRAL_MODEL}/${EXP_NAME}_ckpact${CKP_ACT}_nl${NUM_LAYERS}_hs${HIDDEN_SIZE}_ffn${FFN_HIDDEN_SIZE}_moe_exp${MOE_NUM_EXPERTS}_gb${GLOBAL_BATCH}_mb${MICRO_BATCH}_sp${SEQ_PARALLEL}_D${DP}_T${TP}_P${PP}_E${MOE_EP}_devices${NUM_DEVICES}_${RUNTIME}
 fi
 
 if [ -z "$CHECKPOINTS_DIR" ]; then
@@ -346,7 +345,6 @@ CMD="${CMD} \
     --log-throughput \
     --tensorboard-dir ${TENSORBOARD_DIR} \
     --log-validation-ppl-to-tensorboard \
-    --log-batch-size-to-tensorboard \
     --log-timers-to-tensorboard \
     --num-workers ${NUM_WORKERS} \
     --use-fast-softmax ${USE_FAST_SOFTMAX} \
@@ -444,10 +442,7 @@ fi
 if [ $CHECKPOINT_SAVE -eq 1 ]; then
     CMD="${CMD} --save ${CHECKPOINTS_DIR}"
     CMD="${CMD} --save-interval ${SAVE_INTERVAL}"
-    if [ $USE_DIST_CKPT -eq 1 ]; then
-        CMD="${CMD} --use-dist-ckpt"
-        CMD="${CMD} --dist-ckpt-format ${DIST_CKPT_FORMAT}"
-    fi
+    CMD="${CMD} -ckpt-format ${CKPT_FORMAT}"
 fi
 
 if [[ $OVERRIDE_OPT_PARAM_SCHEDULER -eq 1 && $USE_CKPT_OPT_PARAM_SCHEDULER -eq 1 ]]; then

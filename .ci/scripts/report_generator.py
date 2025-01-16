@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# © 2024-2025 Intel Corporation
 ###############################################################################
 # Copyright (C) 2021 Habana Labs, Ltd. an Intel Company
 # All Rights Reserved.

@@ -1,4 +1,7 @@
 #!/bin/bash
+
+# © 2024-2025 Intel Corporation
+
 workdir="../../tests/unit_tests/"
 logdir="../../tests/unit_tests/logs"
 [ -d ${logdir} ] && rm -rf ${logdir}
@@ -72,6 +75,32 @@ mapfile -t modulesArray < <(find ./ -iname "test_*.py" \! -name 'test_utilities.
                                 \! -name 'test_core_attention.py' \
                                 \! -name 'test_attention_packed_seq.py' -print)
 masterLoop=${#modulesArray[@]}
+
+old_dir=$(pwd)
+
+# install tests requirements
+##### For Mamba begin #####
+pip3 uninstall -y triton && pip3 install triton==2.1.0
+cd /tmp && \
+    pip3 uninstall -y causal-conv1d && \
+    git clone https://github.com/Dao-AILab/causal-conv1d.git && \
+    cd causal-conv1d && \
+    git checkout v1.2.2.post1 && \
+    CAUSAL_CONV1D_FORCE_BUILD=TRUE pip3 install . && \
+    cd .. && \
+    rm -rf causal-conv1d
+cd /tmp && \
+    pip3 uninstall -y mamba-ssm && \
+    git clone https://github.com/state-spaces/mamba.git && \
+    cd mamba && \
+    git checkout v2.0.3 && \
+    MAMBA_FORCE_BUILD=TRUE pip3 install . && \
+    cd .. && \
+    rm -rf mamba
+##### For Mamba end #####
+
+pip3 install git+https://github.com/fanshiqing/grouped_gemm@v1.1.2
+
 pip3 install --no-cache-dir \
       einops \
       flask-restful \
@@ -84,8 +113,10 @@ pip3 install --no-cache-dir \
       wrapt \
       zarr \
       tensorstore==0.1.45 \
-      wandb \
-      git+https://github.com/fanshiqing/grouped_gemm@v1.1.2 > /dev/null
+      wandb  > /dev/null
+
+cd "${old_dir}" || echo "failed to cd ${old_dir}"
+
 STARTTIME=$(date +%s)
 for (( jlooop=0; jlooop<${masterLoop}; ++jlooop ))
 do
@@ -164,14 +195,15 @@ echo "Skip:${f_Skip}"
 echo "Fail:${f_Fail}"
 echo "xFail:${f_xFail}"
 echo "Execution Time:${execTime} min"
+expectedPass=396
 if [[ $(cat ${logdir}/listOfFailures | wc -l) == 0 ]];then
-    if [[ ${f_Pass} -ge 316 ]];then
+    if [[ ${f_Pass} -ge ${expectedPass} ]];then
         echo "No Failures except xFails."
         echo "Job completed successfully."
         echo "Final Job Status 0"
         exit 0
     else
-        echo "Minimum passing criteria doesn't meet.Only ${f_Pass} tests passed, expected 314."
+        echo "Minimum passing criteria doesn't meet.Only ${f_Pass} tests passed, expected ${expectedPass}."
         if [[ $(grep -i -c "failed to bind to" logs/*.log) != 0 ]];then
             echo "Failures due to : failed to bind to socket"
             grep -i -m1  "failed to bind to" ${logdir}/*.log | awk -F: '{print $1}'

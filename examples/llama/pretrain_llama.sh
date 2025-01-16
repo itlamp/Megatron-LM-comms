@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# © 2024-2025 Intel Corporation.
+# © 2024-2025 Intel Corporation
 
 set -ex
 
@@ -22,9 +22,8 @@ OUTPUT_DIR=${HL_RESULTS_DIR:-}
 OUTPUT_DIR_PREFIX=${HL_RESULTS_DIR_PREFIX:-.}
 CHECKPOINT_SAVE=${HL_SAVE:-1}
 SAVE_INTERVAL=${HL_SAVE_INTERVAL:-2000}
-DIST_CKPT_FORMAT=${HL_DIST_CKPT_FORMAT:-torch_dist}
+CKPT_FORMAT=${HL_CKPT_FORMAT:-torch} # torch, torch_dist and zarr
 USE_DISTRIBUTED_OPTIMIZER=${HL_USE_DISTRIBUTED_OPTIMIZER:-1}
-USE_DIST_CKPT=${HL_USE_DIST_CKPT:-0}
 LOAD_DIR=${HL_LOAD_DIR:-}
 CHECKPOINTS_DIR=${HL_CHECKPOINTS_DIR:-}
 VERIFY_CKPT=${HL_VERIFY_CKPT:-1}
@@ -159,7 +158,7 @@ elif [[ "${LLAMA_VER}" = "2" ]]; then
         exit 1
     fi
 elif [[ "${LLAMA_VER}" = "3.1" ]]; then
-    TOKENIZER_TYPE=${HL_TOKENIZER_TYPE:-Llama3Tokenizer}
+    TOKENIZER_TYPE=${HL_TOKENIZER_TYPE:-HuggingFaceTokenizer}
     GLOBAL_BATCH_SIZE=${HL_GBS:-2048} # microbatches in the pipeline (computed as `GLOBAL_BATCH / (DP * MICRO_BATCH)`) should be divisible by the PP
     MAX_SEQ_LEN=${HL_SEQ_LEN:-8192}
     TRAIN_ITERS=${HL_TRAIN_ITERS:-937500}
@@ -228,7 +227,7 @@ if [[ -z "${OUTPUT_DIR}" ]]; then
     if [[ "${FP8}" -eq 1 ]]; then
         data_type="fp8"
     fi
-    OUTPUT_DIR=${OUTPUT_DIR_PREFIX}/out/llama${LLAMA_VER}_${LLAMA_MODEL_SIZE}b/${data_type}_${TRANSFORMER_IMPL}_${EXP_NAME}_nl${NUM_LAYERS}_hs${HIDDEN_SIZE}_ffn${FFN_HIDDEN_SIZE}_gb${GLOBAL_BATCH_SIZE}_mb${MICRO_BATCH_SIZE}_sp${SEQ_PARALLEL}_D${DP}_T${TP}_P${PP}_devices${NUM_DEVICES}_${RUNTIME}
+    OUTPUT_DIR=${OUTPUT_DIR_PREFIX}/out/llama${LLAMA_VER}_${LLAMA_MODEL_SIZE}b/${data_type}_${TRANSFORMER_IMPL}_${EXP_NAME}_ckpact${CKP_ACT}_nl${NUM_LAYERS}_hs${HIDDEN_SIZE}_ffn${FFN_HIDDEN_SIZE}_gb${GLOBAL_BATCH_SIZE}_mb${MICRO_BATCH_SIZE}_sp${SEQ_PARALLEL}_D${DP}_T${TP}_P${PP}_devices${NUM_DEVICES}_${RUNTIME}
 fi
 if [[ -z "${CHECKPOINTS_DIR}" ]]; then
     CHECKPOINTS_DIR=${OUTPUT_DIR}/checkpoints
@@ -293,6 +292,7 @@ elif [[ "${LAUNCHER_TYPE}" = "torchrun" ]]; then
         exit 1
     fi
     export PT_HPU_GPU_MIGRATION=${PT_HPU_GPU_MIGRATION}
+    export PT_TE_ENFORCE_BF16_AMAX_REDUCTION=${PT_TE_ENFORCE_BF16_AMAX_REDUCTION}
     CMD="${CMD} torchrun"
     CMD="${CMD} --nnodes ${NUM_NODES}"
     CMD="${CMD} --nproc-per-node ${DEVICES_PER_NODE}"
@@ -359,7 +359,6 @@ CMD="${CMD} \
     --exit-interval ${EXIT_INTERVAL} \
     --tensorboard-dir ${TENSORBOARD_DIR} \
     --log-validation-ppl-to-tensorboard \
-    --log-batch-size-to-tensorboard \
     --log-timers-to-tensorboard \
     --load ${LOAD_DIR} \
     --eval-interval ${EVAL_INTERVAL} \
@@ -438,17 +437,14 @@ fi
 if [[ "${CHECKPOINT_SAVE}" -eq 1 ]]; then
     CMD="${CMD} --save ${CHECKPOINTS_DIR}"
     CMD="${CMD} --save-interval ${SAVE_INTERVAL}"
-    CMD="${CMD} --dist-ckpt-format ${DIST_CKPT_FORMAT}"
-    if [[ "${USE_DIST_CKPT}" -eq 1 ]]; then
-        CMD="${CMD} --use-dist-ckpt"
-    fi
+    CMD="${CMD} --ckpt-format ${CKPT_FORMAT}"
     if [[ "${VERIFY_CKPT}" -eq 1 ]]; then
         CMD="${CMD} --verify-checkpoint"
         CMD="${CMD} --verify-checkpoint-model-type LLAMA"
     fi
 fi
 
-if [[ "${TOKENIZER_TYPE}" = "GPTSentencePieceTokenizer" || "${TOKENIZER_TYPE}" = "Llama3Tokenizer" || "${TOKENIZER_TYPE}" = "HuggingFaceTokenizer" ]]; then
+if [[ "${TOKENIZER_TYPE}" = "GPTSentencePieceTokenizer" || "${TOKENIZER_TYPE}" = "HuggingFaceTokenizer" ]]; then
     CMD="${CMD} --tokenizer-type ${TOKENIZER_TYPE}"
     CMD="${CMD} --tokenizer-model ${TOKENIZER_MODEL}"
 elif [[ "${TOKENIZER_TYPE}" = "GPT2BPETokenizer" ]]; then

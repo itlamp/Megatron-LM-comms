@@ -5,16 +5,13 @@ import json
 import os
 import sys
 import torch
-from importlib.metadata import version
-from megatron.core.utils import is_real_cuda_device_available
-from pkg_resources import packaging
 
 from setter import ModelSetter
 from utils import get_mcore_transformer_block_key, print_memory_usage
+from megatron.core.utils import get_te_version, is_real_cuda_device_available, is_te_min_version
 from verify_checkpoint_non_tp_consistency import verify_checkpoint
 
 device = "cpu"
-
 
 class MCoreSetter(ModelSetter):
 
@@ -307,10 +304,8 @@ def convert_to_json_serializable(o):
 def save_checkpoint(queue, args):
 
     # Transformer engine >= 0.12.0, for CPU initialization.
-    if is_real_cuda_device_available():
-        te_version = packaging.version.Version(version("transformer-engine"))
-        assert te_version >= packaging.version.Version("0.12.0"), \
-            "transformer engine version: %s (>=0.12.0 required)." % te_version
+    assert is_te_min_version("0.12.0") or not is_real_cuda_device_available() , \
+        "transformer engine version: %s (>=0.12.0 required)." % get_te_version()
 
     # Search in directory above this
     sys.path.append(os.path.abspath(
@@ -409,7 +404,8 @@ def save_checkpoint(queue, args):
                 '--no-save-rng',
                 '--no-initialization',
                 '--save-interval', '1',
-                '--save', args.save_dir
+                '--save', args.save_dir,
+                '--ckpt-format', 'torch', # only 'torch' supported for conversion
                 ]
 
     if md.make_vocab_size_divisible_by is not None:
@@ -444,7 +440,9 @@ def save_checkpoint(queue, args):
                         'encoder_num_layers', 'encoder_seq_length',
                         'distribute_saved_activations',
                         'train_iters', 'lr_decay_iters', 'lr_warmup_iters', 'lr_warmup_fraction',
-                        'start_weight_decay', 'end_weight_decay']
+                        'start_weight_decay', 'end_weight_decay',
+                        'ckpt_format',
+        ]
 
         for arg, value in vars(md.checkpoint_args).items():
             if arg in args_to_keep:

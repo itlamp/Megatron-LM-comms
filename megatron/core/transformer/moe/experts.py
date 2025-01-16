@@ -1,8 +1,8 @@
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
-import math
 from copy import deepcopy
 from functools import partial
+from math import ceil
 from typing import Optional, Tuple
 
 import torch
@@ -35,10 +35,9 @@ from megatron.core.transformer.utils import make_sharded_object_for_checkpoint
 
 
 class GroupedMLP(MegatronModule):
-    """An efficient implementation of the Experts layer using CUTLASS GroupedGEMM.
+    """An efficient implementation of the Experts layer using GroupedGEMM.
 
-    This class is designed to execute multiple experts in parallel, thereby maximizing
-    computational efficiency.
+    Executes multiple experts in parallel to maximize computational efficiency.
     """
 
     def __init__(self, num_local_experts: int, config: TransformerConfig):
@@ -48,8 +47,7 @@ class GroupedMLP(MegatronModule):
         gg.assert_grouped_gemm_is_available()
         assert (
             config.add_bias_linear == False
-        ), "bias in the expert layer is not supported in Grouped GEMM yet, please set \
-        '--disable-bias-linear' instead."
+        ), "bias not supported in Grouped GEMM yet, please set '--disable-bias-linear' instead."
 
         self.expert_parallel = config.expert_model_parallel_size > 1
         if self.config.gated_linear_unit:
@@ -97,9 +95,7 @@ class GroupedMLP(MegatronModule):
             )
             self.weight2 = Parameter(
                 torch.empty(
-                    fc2_input_size_per_partition,
-                    self.config.hidden_size,
-                    dtype=config.params_dtype,
+                    fc2_input_size_per_partition, self.config.hidden_size, dtype=config.params_dtype
                 )
             )
             if config.perform_initialization:
@@ -166,7 +162,7 @@ class GroupedMLP(MegatronModule):
 
         self.register_load_state_dict_post_hook(remove_extra_states_check)
 
-    def forward(self, permuted_local_hidden_states, tokens_per_expert):
+    def forward(self, permuted_local_hidden_states: torch.Tensor, tokens_per_expert: torch.Tensor):
         """Forward step of the GroupedMLP."""
         if permuted_local_hidden_states.nelement() != 0:
             # Reshape the weights for the grouped GEMMs.
@@ -184,8 +180,7 @@ class GroupedMLP(MegatronModule):
             # No token is allocated for local experts.
             assert torch.count_nonzero(tokens_per_expert) == 0
 
-            # Make sure parameters still have gradients when no tokens are routed to this set of
-            # experts.
+            # Make sure params of experts still have gradients even given zero tokens.
             w1 = self.weight1.view(self.config.hidden_size, -1)
             w2 = self.weight2.view(-1, self.config.hidden_size)
             h = torch.matmul(permuted_local_hidden_states, w1)
@@ -350,8 +345,7 @@ class GroupedMLP(MegatronModule):
 class TEGroupedMLP(MegatronModule):
     """An efficient implementation of the Experts layer using TE's GroupedLinear.
 
-    This class is designed to execute multiple experts in parallel, thereby maximizing
-    computational efficiency.
+    Executes multiple experts in parallel to maximize computational efficiency.
     """
 
     def __init__(self, num_local_experts, config: TransformerConfig, submodules: MLPSubmodules):
@@ -360,8 +354,7 @@ class TEGroupedMLP(MegatronModule):
         self.num_local_experts = num_local_experts
         self.input_size = self.config.hidden_size
 
-        # If this is a gated linear unit we double the output width, see
-        # https://arxiv.org/pdf/2002.05202.pdf
+        # Double the output width with gated linear unit, see https://arxiv.org/pdf/2002.05202.pdf
         ffn_hidden_size = self.config.ffn_hidden_size
         if self.config.gated_linear_unit:
             ffn_hidden_size *= 2
@@ -512,7 +505,7 @@ class SequentialMLP(MegatronModule):
         """Padding tensor shape to multiples of 16."""
         actual_num_tokens = hidden.shape[0]
         divisor = 16
-        padded_num_tokens = math.ceil(actual_num_tokens / divisor) * divisor - actual_num_tokens
+        padded_num_tokens = ceil(actual_num_tokens / divisor) * divisor - actual_num_tokens
         if padded_num_tokens > 0:
             pad_tensor = torch.zeros(
                 padded_num_tokens, hidden.shape[1], dtype=hidden.dtype, device=hidden.device

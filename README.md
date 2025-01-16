@@ -11,7 +11,7 @@ Before you get started, make sure to review the [Supported Configurations](#supp
 * [Known Issues](#known-issues)
 
 # Megatron Overview
-This implementation is based on https://github.com/NVIDIA/Megatron-LM at core_r0.8.0.
+This implementation is based on https://github.com/NVIDIA/Megatron-LM at core_r0.9.0.
 
 This repository comprises two essential components: Megatron-LM and Megatron-Core. Megatron-LM serves as a research-oriented framework leveraging Megatron-Core for large language model (LLM) training. Megatron-Core, on the other hand, is a library of optimized training techniques including versioned APIs and regular releases. Alternatively, you can integrate Megatron-Core's building blocks into your preferred training framework.
 
@@ -100,7 +100,7 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
  - Initial release.
 
 ### Script Modifications
-Major changes done to the original code from [NVIDIA/Megatron-LM](https://github.com/NVIDIA/Megatron-LM/tree/core_r0.8.0) repository:
+Major changes done to the original code from [NVIDIA/Megatron-LM](https://github.com/NVIDIA/Megatron-LM/tree/core_r0.9.0) repository:
 * Changed README file content.
 * Added HPU support.
 * Added local RMSNorm support.

@@ -1,4 +1,5 @@
 tox
 click==8.1.7
 black==24.4.2
-isort
+isort==5.13.2
+pylint==3.2.6

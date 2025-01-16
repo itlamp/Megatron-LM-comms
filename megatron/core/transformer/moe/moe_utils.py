@@ -338,6 +338,7 @@ def topk_softmax_with_capacity(
     pad_to_capacity: bool = False,
     drop_policy: str = "probs",
     use_pre_softmax: bool = False,
+    deterministic_mode: bool = False,
     capacity_bins: Union[CapacityBins, None] = None,
 ):
     """Apply capacity and padding to the top-k selection.
@@ -383,7 +384,10 @@ def topk_softmax_with_capacity(
 
     if capacity_factor is None and capacity_bins is None:  # keep all tokens
         # TopK without capacity
-        tokens_per_expert = torch.bincount(top_indices.view(-1), minlength=num_experts)
+        if deterministic_mode:
+            tokens_per_expert = torch.bincount(top_indices.view(-1), minlength=num_experts)
+        else:
+            tokens_per_expert = torch.histc(top_indices, bins=num_experts, min=0, max=num_experts)
         return probs, top_indices, tokens_per_expert
 
     else:
@@ -499,9 +503,7 @@ def reduce_aux_losses_tracker_across_ranks():
             torch.distributed.all_reduce(values, group=tracker[name].get('reduce_group'))
         if tracker[name].get('avg_group') is not None:
             torch.distributed.all_reduce(
-                values,
-                group=tracker[name]['avg_group'],
-                op=torch.distributed.ReduceOp.AVG,
+                values, group=tracker[name]['avg_group'], op=torch.distributed.ReduceOp.AVG
             )
 
 
@@ -603,9 +605,7 @@ def write_token_distribution_plot(
 
 
 def track_moe_token_distribution_metrics(
-    report_token_distribution_flag: bool,
-    iteration: int,
-    writer: Any,
+    report_token_distribution_flag: bool, iteration: int, writer: Any
 ) -> str:
     tracker = parallel_state.get_moe_token_distribution_logging_tracker()
 

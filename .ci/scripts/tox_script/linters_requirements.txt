@@ -1,3 +1,4 @@
 pre-commit
-black
-isort
+black==24.4.2
+isort==5.13.2
+pylint==3.2.6
