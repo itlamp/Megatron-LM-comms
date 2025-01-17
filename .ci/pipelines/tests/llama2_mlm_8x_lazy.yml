@@ -1,0 +1,68 @@
+# yaml-language-server: $schema=https://artifactory-kfs.habana-labs.com:443/artifactory/devops-generic-dev-local/json-ci-yaml-schemas/test_definition.json
+common:
+  testRepos:
+    - repository: nic_kmd
+      githubOrg: habana-internal
+    - repository: automation
+    - repository: habanalabs
+      githubOrg: habana-internal
+    - repository: pytorch-training-tests
+      githubOrg: habana-internal
+    - repository: pytorch-integration
+      githubOrg: habana-internal
+    - repository: pytorch-fork
+      githubOrg: habana-internal
+    - repository: event_tests_plugin
+      githubOrg: habana-internal
+    - repository: model_garden
+      githubOrg: habana-internal
+    - repository: fairseq-fork
+      githubOrg: habana-internal
+    - repository: optimum-habana-fork
+      githubOrg: habana-internal
+    - repository: Megatron-LM-fork
+      githubOrg: habana-internal
+    - repository: huda
+      githubOrg: habana-internal
+  dependencies:
+    - CODEC
+    - COMPLEX_GUID
+    - HCL
+    - HL_THUNK
+    - MEDIA
+    - PT_FORK
+    - PYTORCH_MODULES
+    - RDMA_CORE
+    - SWTOOLS_SDK
+    - SYNAPSE
+    - HUDA
+    - SYNAPSE_UTILS
+    - TPC_KERNELS
+    - HABANA_TRANSFORMER_ENGINE
+  config:
+    testCommand: run_pytorch_tox_tests
+    testXMLOutputKey: --xml
+    loadLKD: true
+    releaseFlag: false
+    saveToFileBeatMount: true
+  envVars:
+    LD_LIBRARY_PATH: "${LD_LIBRARY_PATH}:${HOME}/.venv/lib/${__python_cmd}/site-packages/torch/lib:$(${__python_cmd} -c 'import habana_frameworks.torch.lib; print(habana_frameworks.torch.lib.__path__[0]);')"
+    CI_WORKSPACE_TO_TOX: "${WORKSPACE}"
+    LD_PRELOAD: "/lib/x86_64-linux-gnu/libtcmalloc.so.4"
+    JOB_SCENARIO: llama3_8x_lazy
+  preTestStages:
+    Install Python test dependencies:
+      command: 'apt remove python3-mpi4py -y; __check_pytorch_dev_py_deps; __check_pytest_dev_py_deps'
+    Install Python test dependencies and artifacts:
+      command: 'set_up_pytorch_artifacts_for_testing current'
+    Install huda:
+      command: ${__pip_cmd} install -r ${GPU_MIGRATION_ROOT_PATH}/requirements.txt; ${__pip_cmd} install -U ${GPU_MIGRATION_RELEASE_BUILD}/*.whl
+testsMap:
+  Test_Megatron_LM_fork_gaudi3_asic_8cards_llama2_mlm_8x_lazy:
+    stages:
+      Run_llama2_smoke_test-LLama2-7B-TP2-DP2-PP2-fp8:
+        filter: -t llama-mlm -x $WORK_ROOT/pt_gaudi3_llama_training_mlm3d -m smoke_perf_mlm --mode ci -p $HABANA_SOFTWARE_STACK/pytorch-training-tests/tests/aurora -k mlm-ci-llama2-7B-TP2-DP2-PP2-8x-fp8
+      Run_llama2_smoke_test-LLama2-7B-TP2-DP4-PP1-fp8:
+        filter: -t llama-mlm -x $WORK_ROOT/pt_gaudi3_llama_training_mlmtpdp -m smoke_perf_mlm --mode ci -p $HABANA_SOFTWARE_STACK/pytorch-training-tests/tests/aurora -k mlm-ci-llama2-7B-TP2-DP4-PP1-8x-fp8
+
+ 
