@@ -69,7 +69,8 @@ class TestAuxLoss:
     @pytest.mark.parametrize(
         "tp_size,ep_size,cp_size", [(8, 1, 1), (4, 2, 1), (1, 1, 8), (2, 1, 4), (2, 2, 2)]
     )
-    def test_allgather_dispatcher(self, tp_size, ep_size, cp_size):
+    @pytest.mark.parametrize("deterministic_mode", [True])  # TODO: add False
+    def test_allgather_dispatcher(self, tp_size, ep_size, cp_size, deterministic_mode):
         container = AuxlossTestContainer(
             tp_size=tp_size,
             ep_size=ep_size,
@@ -80,6 +81,7 @@ class TestAuxLoss:
             moe_router_load_balancing_type="aux_loss",
             moe_token_dispatcher_type="allgather",
             moe_aux_loss_coeff=0.1,
+            deterministic_mode=deterministic_mode,
         )
         container.aux_loss_test(self.input, self.baseline_grad)
 

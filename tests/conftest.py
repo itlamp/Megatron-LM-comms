@@ -122,13 +122,6 @@ unit_tests_to_deselect = {
     'https://jira.habana-labs.com/browse/SW-206561': [
         'tests/unit_tests/test_utils.py::test_straggler_detector'
     ],
-    'https://jira.habana-labs.com/browse/SW-208138': [
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_allgather_dispatcher[8-1-1]',
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_allgather_dispatcher[4-2-1]',
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_allgather_dispatcher[1-1-8]',
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_allgather_dispatcher[2-1-4]',
-        'tests/unit_tests/transformer/moe/test_aux_loss.py::TestAuxLoss::test_allgather_dispatcher[2-2-2]',
-    ],
     'https://jira.habana-labs.com/browse/SW-214505': [
         'tests/unit_tests/dist_checkpointing/models/test_mamba.py::test_parallel_reconfiguration_e2e[False-src_tp_pp_exp0-dest_tp_pp_exp0-False]',
         'tests/unit_tests/dist_checkpointing/models/test_mamba.py::test_parallel_reconfiguration_e2e[True-src_tp_pp_exp1-dest_tp_pp_exp1-False]',
