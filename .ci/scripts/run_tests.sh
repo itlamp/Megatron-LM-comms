@@ -22,6 +22,7 @@ execute_tests (){
     name_of_test=$1
     name_of_log=$2
     incr=$((incr+1))
+    echo "Executing ${name_of_test} ...."
     timeout -k 9 150s bash -c "torchrun --nproc-per-node 8 --master_port=256${incr} --local_ranks_filter=0 -m pytest -v ${name_of_test} > ${name_of_log}.log 2>&1"
     totalTests=$(grep -i -m1 "Running .* this shard" ${name_of_log}.log | awk '{print $2}')
     if [ -z ${totalTests} ];then

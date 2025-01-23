@@ -65,13 +65,15 @@ run_megatron_lm_unit_tests()
         return -1 #error
     else
         find './tests/unit_tests/' -name "__pycache__" | xargs rm -rf
+        mkdir -p ${out_dir}/${execution_mode}
+        xml_dir=${out_dir}/${execution_mode}
         mlm_sub_dirs=(./tests/unit_tests/*/)
         for mlm_sub_dir in "${mlm_sub_dirs[@]}"
         do
             mlm_sub_dir_name=$(echo "$mlm_sub_dir"| cut -d'/' -f 4)
             echo "Executing $mlm_sub_dir_name"
             file_report_name=${mlm_sub_dir//'/'/'_'}
-            xml_report="${out_dir}/${mlm_sub_dir_name}.xml"
+            xml_report="${xml_dir}/${mlm_sub_dir_name}.xml"
             #set -o xtrace
             PT_HPU_GPU_MIGRATION=1 torchrun --nproc-per-node 8 --local_ranks_filter=0  -m pytest -vs tests/unit_tests/${mlm_sub_dir_name} --junitxml=${xml_report} \
             -rX -v -o junit_suite_name=${mlm_sub_dir_name} --ignore tests/unit_tests/transformer/moe
@@ -89,7 +91,7 @@ run_megatron_lm_unit_tests()
             echo "Executing $mlm_test_file"
 
             basename="${mlm_test_file%.*}"
-            xml_report="${out_dir}/${mlm_test_file}.xml"
+            xml_report="${xml_dir}/${mlm_test_file}.xml"
             PT_HPU_GPU_MIGRATION=1 torchrun --nproc-per-node 8 --local_ranks_filter=0  -m pytest -vs tests/unit_tests/transformer/moe/${mlm_test_file} --junitxml=${xml_report} \
             -rX -v -o junit_suite_name=${basename}
             return_code=$?
@@ -98,8 +100,8 @@ run_megatron_lm_unit_tests()
                 result=$return_code
             fi
         done
-        python -um junitparser merge --glob ${out_dir}/test_*.py.xml ${out_dir}/transformer_moe.xml
-        rm -rf ${out_dir}/test_*.py.xml
+        python -um junitparser merge --glob ${xml_dir}/test_*.py.xml ${xml_dir}/transformer_moe.xml
+        rm -rf ${xml_dir}/test_*.py.xml
 
         mlm_others=(./tests/unit_tests/test_*.py)
         for mlm_file in "${mlm_others[@]}"
@@ -112,7 +114,7 @@ run_megatron_lm_unit_tests()
                 echo "Executing $mlm_test_file"
             fi
             basename="${mlm_test_file%.*}"
-            xml_report="${out_dir}/${mlm_test_file}.xml"
+            xml_report="${xml_dir}/${mlm_test_file}.xml"
             PT_HPU_GPU_MIGRATION=1 torchrun --nproc-per-node 8 --local_ranks_filter=0  -m pytest -vs tests/unit_tests/${mlm_test_file} --junitxml=${xml_report} \
             -rX -v -o junit_suite_name=${basename}
             return_code=$?
@@ -121,11 +123,12 @@ run_megatron_lm_unit_tests()
                 result=$return_code
             fi
         done
-        python -um junitparser merge --glob ${out_dir}/test_*.py.xml ${out_dir}/others.xml
-        rm -rf ${out_dir}/test_*.py.xml
+        python -um junitparser merge --glob ${xml_dir}/test_*.py.xml ${xml_dir}/others.xml
+        rm -rf ${xml_dir}/test_*.py.xml
     fi
 
-    Test_Cmd="python $mlm_root_dir/.ci/scripts/report_generator.py $out_dir/ $unit_test_report_file"
+    Test_Cmd="python $mlm_root_dir/.ci/scripts/report_generator.py $xml_dir/ $unit_test_report_file"
+
     echo $Test_Cmd
     (eval $Test_Cmd)
     return_code=$?
