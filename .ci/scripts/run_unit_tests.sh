@@ -127,15 +127,15 @@ run_megatron_lm_unit_tests()
         rm -rf ${xml_dir}/test_*.py.xml
     fi
 
-    Test_Cmd="python $mlm_root_dir/.ci/scripts/report_generator.py $xml_dir/ $unit_test_report_file"
+    # Test_Cmd="python $mlm_root_dir/.ci/scripts/report_generator.py $xml_dir/ $unit_test_report_file"
 
-    echo $Test_Cmd
-    (eval $Test_Cmd)
-    return_code=$?
-    if [ $return_code -ne 0 ]; then
-        echo "Report generation completed with return code $return_code"
-        result=$return_code
-    fi
+    # echo $Test_Cmd
+    # (eval $Test_Cmd)
+    # return_code=$?
+    # if [ $return_code -ne 0 ]; then
+    #     echo "Report generation completed with return code $return_code"
+    #     result=$return_code
+    # fi
     cd -
     echo "MLM Unit Tests Completed with result $result"
     return $result
