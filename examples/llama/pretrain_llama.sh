@@ -371,9 +371,11 @@ if [[ "${SEQ_PARALLEL}" -eq 1 ]]; then
     CMD="${CMD} --sequence-parallel"
 fi
 
-if [[ "${LLAMA_VER}" = "2" ]]; then
-     CMD="${CMD} --no-check-for-nan-in-loss-and-grad"
-     CMD="${CMD} --accumulate-allreduce-grads-in-fp32"
+if [[ "${LLAMA_VER}" = "2" ]] && [[ "${LLAMA_MODEL_SIZE}" = "7" ]] && [[ ${DP} = 8 ]] && [[ $((NUM_NODES*DEVICES_PER_NODE)) = 8 ]]; then
+    CMD="${CMD} --accumulate-allreduce-grads-in-fp32"
+    if [[ "${FP8}" -eq 1 ]]; then
+        CMD="${CMD} --no-check-for-nan-in-loss-and-grad"
+    fi
 fi
 
 if [[ "${USE_FUSED_SDPA}" = "1" || "${USE_FUSED_SDPA_WITH_RECOMPUTE}" = "1" ]]; then
