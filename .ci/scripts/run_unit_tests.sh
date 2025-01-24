@@ -84,24 +84,18 @@ run_megatron_lm_unit_tests()
             fi
         done
 
-        mlm_moe_files=(./tests/unit_tests/transformer/moe/test_*.py)
-        for mlm_file in "${mlm_moe_files[@]}"
+        output=$(LOCAL_RANK=0 python -m pytest tests/unit_tests/transformer/moe --collectonly --quiet | grep "::")
+        IFS=$'\n' read -d '' -r -a moe_test_list <<< "$output"
+        for moe_tc in "${moe_test_list[@]}"
         do
-            mlm_test_file=$(echo "$mlm_file"| cut -d'/' -f 6)
-            echo "Executing $mlm_test_file"
-
-            basename="${mlm_test_file%.*}"
-            xml_report="${xml_dir}/${mlm_test_file}.xml"
-            PT_HPU_GPU_MIGRATION=1 torchrun --nproc-per-node 8 --local_ranks_filter=0  -m pytest -vs tests/unit_tests/transformer/moe/${mlm_test_file} --junitxml=${xml_report} \
-            -rX -v -o junit_suite_name=${basename}
+            echo "Executing $moe_tc"
+            PT_HPU_GPU_MIGRATION=1 torchrun --nproc-per-node 8 --local_ranks_filter=0  -m pytest -vs ${moe_tc} -rX -v
             return_code=$?
             if [ $return_code -ne 0 ]; then
                 echo "Command failed for $mlm_test_file with return code $return_code"
                 result=$return_code
             fi
         done
-        python -um junitparser merge --glob ${xml_dir}/test_*.py.xml ${xml_dir}/transformer_moe.xml
-        rm -rf ${xml_dir}/test_*.py.xml
 
         mlm_others=(./tests/unit_tests/test_*.py)
         for mlm_file in "${mlm_others[@]}"
