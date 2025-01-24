@@ -16,6 +16,7 @@ NUM_NODES=${HL_NUM_NODES:-1}
 DP=${HL_DP:-2}
 TP=${HL_TP:-2}
 PP=${HL_PP:-2}
+CP=${HL_CP:-1}
 MICRO_BATCH_SIZE=${HL_MICRO_BATCH:-1} # batch_size
 EXIT_INTERVAL=${HL_EXIT_INTERVAL:-0}
 OUTPUT_DIR=${HL_RESULTS_DIR:-}
@@ -66,8 +67,8 @@ if [[ -z "${MEGATRON_LM_ROOT}" ]]; then
     MEGATRON_LM_ROOT=$(realpath "$(dirname "$0")"/../../)
 fi
 
-if [[ $((NUM_NODES*DEVICES_PER_NODE)) -ne $((DP*TP*PP)) ]]; then
-    echo "NUM_NODES*DEVICES_PER_NODE != DP*TP*PP"
+if [[ $((NUM_NODES*DEVICES_PER_NODE)) -ne $((DP*TP*PP*CP)) ]]; then
+    echo "NUM_NODES*DEVICES_PER_NODE != DP*TP*PP*CP"
     exit 1
 fi
 
@@ -314,6 +315,7 @@ CMD="${CMD} \
     --transformer-impl ${TRANSFORMER_IMPL} \
     --tensor-model-parallel-size ${TP} \
     --pipeline-model-parallel-size ${PP} \
+    --context-parallel-size ${CP} \
     --distributed-backend nccl \
     --seq-length ${MAX_SEQ_LEN} \
     --num-layers ${NUM_LAYERS} \

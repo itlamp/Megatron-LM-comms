@@ -95,7 +95,8 @@ def model_provider(pre_process=True, post_process=True) -> Union[GPTModel, megat
                                                             args.qk_layernorm,
                                                             args.fp8,
                                                             enable_fused_sdpa,
-                                                            args.fp8_coverage)
+                                                            args.fp8_coverage,
+                                                            args.context_parallel_size)
             else:
                 use_pre_norm = not args.apply_norm_post_sub_block
                 transformer_layer_spec = get_gpt_layer_local_spec(

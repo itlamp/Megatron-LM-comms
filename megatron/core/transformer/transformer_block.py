@@ -484,6 +484,9 @@ class TransformerBlock(MegatronModule):
                 fp8_group = None
                 if parallel_state.model_parallel_is_initialized():
                     fp8_group = parallel_state.get_amax_reduction_group(with_context_parallel=False)
+
+                assert parallel_state.get_context_parallel_world_size() == 1
+                f"Context Parallelism not supported with fp8 precision."
                 fp8_context = te.fp8_autocast(
                     enabled=True, fp8_recipe=fp8_recipe, fp8_group=fp8_group
                 )

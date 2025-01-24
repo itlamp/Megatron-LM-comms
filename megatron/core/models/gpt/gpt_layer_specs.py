@@ -67,6 +67,7 @@ def get_gpt_layer_with_transformer_engine_spec(
     fp8: Optional[str] = None,
     enable_fsdpa: bool = False,
     fp8_coverage: dict = {},
+    context_parallel_size: int = 1,
 ) -> ModuleSpec:
     """Use this spec to use lower-level Transformer Engine modules (required for fp8 training).
 
@@ -92,7 +93,8 @@ def get_gpt_layer_with_transformer_engine_spec(
     if use_intel_te:
         from intel_transformer_engine.utils import is_gaudi3
 
-        if is_gaudi3() and enable_fsdpa:
+        cp_enabled = context_parallel_size > 1
+        if (is_gaudi3() or cp_enabled) and enable_fsdpa:
             core_attention_class = (
                 IntelTEDotProductAttention
                 if fp8_coverage.get('attention', True)

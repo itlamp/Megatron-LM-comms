@@ -14,7 +14,11 @@ from torch import Tensor
 
 from megatron.core import ModelParallelConfig, parallel_state
 from megatron.core.packed_seq_params import PackedSeqParams
-from megatron.core.parallel_state import get_tensor_model_parallel_group
+from megatron.core.parallel_state import (
+    get_context_parallel_global_ranks,
+    get_context_parallel_group,
+    get_tensor_model_parallel_group,
+)
 from megatron.core.tensor_parallel import get_cuda_rng_tracker
 from megatron.core.transformer.enums import AttnMaskType
 from megatron.core.transformer.rmsnorm import RMSNorm
@@ -270,8 +274,6 @@ class IntelTEDotProductAttention(te.FusedAttention):
         self.force_disable_fp8 = force_disable_fp8
         self.use_fast_softmax = "fast" if config.use_fast_softmax else "None"
 
-        assert self.config.context_parallel_size == 1, "Context parallelism not supported yet!"
-
         assert config.window_size is None, "Window attention not supported yet!"
 
         projection_size = config.kv_channels * config.num_attention_heads
@@ -284,6 +286,10 @@ class IntelTEDotProductAttention(te.FusedAttention):
             scale=None,
             attention_dropout=attention_dropout if attention_dropout is not None else 0.0,
             enable_recompute=self.config.use_fused_sdpa_with_recompute,
+            cp_group=parallel_state.get_context_parallel_group(check_initialized=False),
+            cp_global_ranks=parallel_state.get_context_parallel_global_ranks(
+                check_initialized=False
+            ),
         )
 
     def forward(

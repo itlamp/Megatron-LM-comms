@@ -27,6 +27,7 @@ DEVICES_PER_NODE=${HL_DEVICES_PER_NODE:-8}
 DP=${HL_DP:-1}
 TP=${HL_TP:-8}
 PP=${HL_PP:-1}
+CP=${HL_CP:-1}
 MOE_EP=${HL_MOE_EP:-}
 MOE_TP=${HL_MOE_TP:-}
 SEQ_PARALLEL=${HL_SEQ_PARALLEL:-0}
@@ -98,6 +99,7 @@ TRANSFORMER_IMPL=${HL_TRANSFORMER_IMPL:-transformer_engine}
 FP8_FORMAT=${HL_FP8_FORMAT:-hybrid} # hybrid or e5m2
 FP8_MARGIN=${HL_FP8_MARGIN:-0}
 FP8_AMAX_COMPUTE_ALGO=${HL_FP8_AMAX_COMPUTE_ALGO:-max} # max or most_recent
+FP8_COVERAGE=${HL_FP8_COVERAGE:-"mlp_row_parallel=False attention=True"}
 
 NUM_WORKERS=${HL_NUM_WORKERS:-0}
 
@@ -131,10 +133,10 @@ fi
 # ------------------------------
 # Verify supported configuration
 
-NUM_DEVICES=$(($DP * $TP * $PP))
+NUM_DEVICES=$(($DP * $TP * $PP * $CP))
 NUM_DEVICES_GOT=$(($DEVICES_PER_NODE * $NUM_NODES))
 if [ $NUM_DEVICES -ne $NUM_DEVICES_GOT ]; then
-    echo "Bad devices configuration. DPxTPxPP=${NUM_DEVICES} != N_NODES*N_DEVICES_PER_NODE=${NUM_DEVICES_GOT}"
+    echo "Bad devices configuration. DPxTPxPPxCP=${NUM_DEVICES} != N_NODES*N_DEVICES_PER_NODE=${NUM_DEVICES_GOT}"
     exit 1
 fi
 
@@ -293,6 +295,7 @@ MLM_SCRIPT="${MEGATRON_LM_ROOT}/pretrain_gpt.py"
 
 CMD="${CMD} \
     python ${MLM_SCRIPT} \
+    --transformer-impl ${TRANSFORMER_IMPL} \
     --use-torch-compile ${USE_TORCH_COMPILE} \
     --use-torch-compiled-autograd ${USE_TORCH_COMPILED_AUTOGRAD} \
     --use-mcore-models \
@@ -312,7 +315,6 @@ CMD="${CMD} \
     --swiglu \
     --untie-embeddings-and-output-weights \
     --no-masked-softmax-fusion \
-    --transformer-impl local \
     --no-bias-gelu-fusion \
     --no-bias-dropout-fusion \
     --no-gradient-accumulation-fusion \
@@ -335,6 +337,7 @@ CMD="${CMD} \
     --optimizer ${OPTIMIZER} \
     --tensor-model-parallel-size ${TP} \
     --pipeline-model-parallel-size ${PP} \
+    --context-parallel-size ${CP} \
     --expert-model-parallel-size ${MOE_EP} \
     --log-interval ${LOG_INTERVAL} \
     --eval-interval ${EVAL_INTERVAL} \
@@ -480,15 +483,16 @@ fi
 if [[ "${TRANSFORMER_IMPL}" == "transformer_engine" && $FP8 -eq 1 ]]; then
     FP8_MEASURE_INTERVAL=${HL_FP8_MEASURE_INTERVAL:-$(( GLOBAL_BATCH / MICRO_BATCH / DP ))}
     FP8_AMAX_HISTORY_LEN=${HL_FP8_AMAX_HISTORY_LEN:-$(( GLOBAL_BATCH / MICRO_BATCH / DP ))}
+    FP8_AMAX_REDUCE=${HL_FP8_AMAX_REDUCE:-1}
 
     CMD="${CMD} --fp8-interval ${FP8_MEASURE_INTERVAL}"
     CMD="${CMD} --fp8-margin ${FP8_MARGIN}"
     CMD="${CMD} --fp8-amax-compute-algo ${FP8_AMAX_COMPUTE_ALGO}"
     CMD="${CMD} --fp8-amax-history-len ${FP8_AMAX_HISTORY_LEN}"
     CMD="${CMD} --fp8-format ${FP8_FORMAT}"
-    CMD="${CMD} --transformer-impl ${TRANSFORMER_IMPL}"
+    CMD="${CMD} --fp8-coverage ${FP8_COVERAGE}"
 
-    if [[ "${HL_FP8_AMAX_REDUCE}" -eq 1 ]]; then
+    if [[ "${FP8_AMAX_REDUCE}" -eq 1 ]]; then
         CMD="${CMD} --fp8-amax-reduce"
     fi
 fi
