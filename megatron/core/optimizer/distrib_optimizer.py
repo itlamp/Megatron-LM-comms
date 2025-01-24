@@ -3,8 +3,9 @@
 
 """Megatron distributed optimizer."""
 
-
+import gc
 import itertools
+import os
 import warnings
 from dataclasses import replace
 from logging import getLogger
@@ -812,7 +813,7 @@ class DistributedOptimizer(MixedPrecisionOptimizer):
             state[gbuf_idx] = dtype_state
         return state
 
-    def get_parameter_state_dp_zero(self):
+    def get_parameter_state_dp_zero(self, params=('param', 'exp_avg', 'exp_avg_sq')):
         """Get parameter state (i.e., parameter & optimizer tensors).
 
         This method performs two steps:
@@ -847,7 +848,7 @@ class DistributedOptimizer(MixedPrecisionOptimizer):
                         key: torch.zeros(
                             (buffer_numel_unpadded,), dtype=torch.float32, device="cpu"
                         )
-                        for key in ("param", "exp_avg", "exp_avg_sq")
+                        for key in params
                     }
                     world_tensors["numel_unpadded"] = buffer_numel_unpadded
                 offset_in_world_tensors = 0
@@ -865,7 +866,7 @@ class DistributedOptimizer(MixedPrecisionOptimizer):
 
                     local_shards = {
                         key: torch.zeros((gbuf_local_numel,), dtype=torch.float32, device="cpu")
-                        for key in ("param", "exp_avg", "exp_avg_sq")
+                        for key in params
                     }
 
                     # Build contiguous DP rank shards (for param + optim states).
@@ -936,6 +937,66 @@ class DistributedOptimizer(MixedPrecisionOptimizer):
         state_dict = self.get_parameter_state_dp_zero()
         if torch.distributed.get_rank(self.data_parallel_group) == 0:
             torch.save(state_dict, filename)
+
+    def save_parameter_state_disk_offload(self, filename: str):
+        """Save the distributed parameter state on DP rank 0. The purpose of
+        this function is to sequentially save the distributed optimizer
+        parameters to a separate temporary files, thereby freeing memory buffer.
+        At the end, the parameters from the temporary files are merged into one
+        and finally deleted. As a result, the generated file `distrib_optim.pt`
+        is identical to the file produced using the `save_parameter_state()`
+        function.
+
+        Args:
+            filename (str): path to save parameter state to.
+        """
+
+        state_dict = {}
+        checkpoint_folder = os.path.dirname(filename)
+        params = ['param', 'exp_avg', 'exp_avg_sq']
+
+        for param in params:
+            state_dict = self.get_parameter_state_dp_zero((param,))
+
+            if torch.distributed.get_rank(self.data_parallel_group) == 0:
+                param_filename = os.path.join(checkpoint_folder, f'tmp_dist_optim_{param}.pt')
+                torch.save(state_dict, param_filename)
+                del state_dict
+                gc.collect()
+            if torch.distributed.is_initialized():
+                torch.distributed.barrier()
+
+        state_dict = {"buckets_coalesced": True}
+        state_dict.update(
+            {
+                gbuf_idx: {dtype: {} for dtype in self.gbuf_ranges[gbuf_idx].keys()}
+                for gbuf_idx in range(len(self.gbuf_ranges))
+            }
+        )
+
+        # Merge optimizer states from the temporary files
+        if torch.distributed.get_rank(self.data_parallel_group) == 0:
+            print(f"Stared merging distributed optimizer states.")
+            for i, param in enumerate(params):
+                param_filename = os.path.join(checkpoint_folder, f'tmp_dist_optim_{param}.pt')
+                print(f"{i}/{len(params)}: Loading distributed optimizer state '{param}'.")
+                param_data = torch.load(param_filename)
+                for gbuf_idx in range(len(self.gbuf_ranges)):
+                    for dtype in self.gbuf_ranges[gbuf_idx].keys():
+                        state_dict[gbuf_idx][dtype].update(
+                            {param: param_data[gbuf_idx][dtype][param]}
+                        )
+                        state_dict[gbuf_idx][dtype]['numel_unpadded'] = param_data[gbuf_idx][dtype][
+                            'numel_unpadded'
+                        ]
+                print(f"{i}/{len(params)}: Finished merging distributed optimizer state '{param}'.")
+                # Remove temporary file
+                os.remove(param_filename)
+                print(f"{i}/{len(params)}: Temporary file {param_filename} has been removed.")
+
+            # Save merged optimizer states
+            torch.save(state_dict, filename)
+            print(f"Distributed optimizer states has been saved to {filename}.")
 
     def sharded_state_dict(
         self,

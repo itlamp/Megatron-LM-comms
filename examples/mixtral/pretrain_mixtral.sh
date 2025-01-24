@@ -447,7 +447,7 @@ fi
 if [ $CHECKPOINT_SAVE -eq 1 ]; then
     CMD="${CMD} --save ${CHECKPOINTS_DIR}"
     CMD="${CMD} --save-interval ${SAVE_INTERVAL}"
-    CMD="${CMD} -ckpt-format ${CKPT_FORMAT}"
+    CMD="${CMD} --ckpt-format ${CKPT_FORMAT}"
 fi
 
 if [[ $OVERRIDE_OPT_PARAM_SCHEDULER -eq 1 && $USE_CKPT_OPT_PARAM_SCHEDULER -eq 1 ]]; then
