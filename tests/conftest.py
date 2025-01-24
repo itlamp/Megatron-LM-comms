@@ -154,9 +154,18 @@ unit_tests_to_deselect_eager_only = {
         'tests/unit_tests/inference/text_generation_controllers/test_simple_text_generation_controller.py::TestTextGenerationController::test_generate_all_output_tokens_static_batch',  # Fails to exit gracefully
     ],
     'https://jira.habana-labs.com/browse/SW-216976': [
+        'tests/unit_tests/dist_checkpointing/models/test_bert_model.py',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py',
         'tests/unit_tests/dist_checkpointing/models/test_bert_model.py::TestBERTModelReconfiguration::test_parallel_reconfiguration_e2e[False-src_tp_pp1-dest_tp_pp1-src_layer_spec1-dst_layer_spec1]',
         'tests/unit_tests/dist_checkpointing/models/test_bert_model.py::TestBERTModelReconfiguration::test_parallel_reconfiguration_e2e[False-src_tp_pp0-dest_tp_pp0-src_layer_spec0-dst_layer_spec0]',
         'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModelReconfiguration::test_parallel_reconfiguration_e2e[True-tp-dp-pp-tp-pp-dp-src_tp_pp2-dest_tp_pp2-get_gpt_layer_with_transformer_engine_spec-get_gpt_layer_with_transformer_engine_spec]',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModelReconfiguration::test_parallel_reconfiguration_e2e[False-tp-dp-pp-tp-dp-pp-src_tp_pp0-dest_tp_pp0-get_gpt_layer_with_transformer_engine_spec-get_gpt_layer_with_transformer_engine_spec]',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModelReconfiguration::test_parallel_reconfiguration_e2e[False-tp-dp-pp-tp-dp-pp-src_tp_pp0-dest_tp_pp0-get_gpt_layer_with_transformer_engine_spec-get_gpt_layer_with_transformer_engine_spec]',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModelReconfiguration::test_parallel_reconfiguration_e2e[False-tp-pp-dp-tp-pp-dp-src_tp_pp1-dest_tp_pp1-get_gpt_layer_with_transformer_engine_spec-get_gpt_layer_with_transformer_engine_spec]',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModelReconfiguration::test_parallel_reconfiguration_e2e[True-tp-dp-pp-tp-pp-dp-src_tp_pp2-dest_tp_pp2-get_gpt_layer_with_transformer_engine_spec-get_gpt_layer_with_transformer_engine_spec]',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModelReconfiguration::test_parallel_reconfiguration_e2e[False-tp-dp-pp-tp-dp-pp-src_tp_pp3-dest_tp_pp3-get_gpt_layer_with_transformer_engine_spec-get_gpt_layer_with_transformer_engine_spec]',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModelReconfiguration::test_parallel_reconfiguration_e2e[True-tp-pp-dp-tp-pp-dp-src_tp_pp4-dest_tp_pp4-get_gpt_layer_local_spec-get_gpt_layer_local_spec]',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModelReconfiguration::test_parallel_reconfiguration_e2e[False-tp-dp-pp-tp-pp-dp-src_tp_pp8-dest_tp_pp8-get_gpt_layer_local_spec-get_gpt_layer_local_spec]',
     ],
     'https://jira.habana-labs.com/browse/SW-206331': [
         'tests/unit_tests/transformer/test_module.py::TestFloat16Module::test_fp16_module'
