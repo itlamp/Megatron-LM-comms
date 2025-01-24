@@ -1571,7 +1571,7 @@ def _add_checkpointing_args(parser):
                        help='Run verification on saved checkpoint.')
     group.add_argument("--verify-checkpoint-model-type", default='LLAMA', type=str,
                        help='Model family type, used for checkpoint verification only.',
-                       choices=['LLAMA'])
+                       choices=['LLAMA', 'MIXTRAL'])
     return parser
 
 

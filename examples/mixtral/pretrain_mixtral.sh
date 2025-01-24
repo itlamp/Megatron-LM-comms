@@ -81,6 +81,8 @@ CKPT_FORMAT=${HL_CKPT_FORMAT:-torch} # torch, torch_dist and zarr
 OVERRIDE_OPT_PARAM_SCHEDULER=${HL_OVERRIDE_OPT_PARAM_SCHEDULER:-0}
 USE_CKPT_OPT_PARAM_SCHEDULER=${HL_USE_CKPT_OPT_PARAM_SCHEDULER:-0}
 NO_LOAD_STRICT=${HL_NO_LOAD_STRICT:-0}
+NO_LOAD_OPTIM=${HL_NO_LOAD_OPTIM:-0}
+NO_LOAD_RNG=${HL_NO_LOAD_RNG:-0}
 LOAD_DIR=${HL_LOAD_DIR:-}
 CHECKPOINTS_DIR=${HL_CHECKPOINTS_DIR:-}
 TENSORBOARD_DIR=${HL_TENSORBOARD_DIR:-}
@@ -461,6 +463,12 @@ fi
 
 if [ $NO_LOAD_STRICT -eq 1 ]; then
     CMD="${CMD} --no-load-strict"
+fi
+if [ $NO_LOAD_OPTIM -eq 1 ]; then
+    CMD="${CMD} --no-load-optim"
+fi
+if [ $NO_LOAD_RNG -eq 1 ]; then
+    CMD="${CMD} --no-load-rng"
 fi
 
 if [ "$TOKENIZER_TYPE" = "GPTSentencePieceTokenizer" ]; then
