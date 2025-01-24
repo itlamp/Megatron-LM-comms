@@ -113,7 +113,10 @@ class IntelTELinear(te.Linear):
         # ourselves. This way our forward always returns two values
         # and we don't have to deal with the zero length Tensor.
         self.te_return_bias = skip_bias_add and bias
-        self.is_first_microbatch = True
+        if self.config.cache_fp8_weight_fwd:
+            self.is_first_microbatch = True
+        else:
+            self.is_first_microbatch = None
         self.force_disable_fp8 = force_disable_fp8
         if skip_weight_param_allocation:
             raise ValueError(
@@ -135,6 +138,7 @@ class IntelTELinear(te.Linear):
             bias=bias,
             return_bias=self.te_return_bias,
             parallel_mode=parallel_mode,
+            minimize_memory=not self.config.cache_fp8_weight,
             **extra_kwargs,
         )
 
@@ -143,7 +147,8 @@ class IntelTELinear(te.Linear):
         ctx = te.fp8_autocast(enabled=False) if self.force_disable_fp8 else nullcontext()
         with ctx:
             out = super().forward(x, is_first_microbatch=_is_first_microbatch)
-        self.is_first_microbatch = False
+        if self.is_first_microbatch:
+            self.is_first_microbatch = False
 
         # TE only returns a tuple when return_bias is True, otherwise
         # it returns a single Tensor, we always want to return two

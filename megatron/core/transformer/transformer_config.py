@@ -262,6 +262,12 @@ class TransformerConfig(ModelParallelConfig):
     tp_only_amax_red: bool = False
     """When set to True, reduce the FP8 AMAX only in the TP or TP-CP domain"""
 
+    cache_fp8_weight_fwd: bool = True
+    """When set to True, In forward, calculate fp8 weight only once for the entire batch"""
+
+    cache_fp8_weight: bool = True
+    """When set to True, cache fp8 weight from forward to backward"""
+
     ####################
     # MoE related
     ####################

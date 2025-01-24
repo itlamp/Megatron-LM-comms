@@ -62,6 +62,8 @@ USE_LAZY_MODE=${HL_USE_LAZY_MODE:-1}
 SKIP_TRAIN=${HL_SKIP_TRAIN:-0}
 NUM_WORKERS=${HL_NUM_WORKERS:-2}
 FP8_COVERAGE=${HL_FP8_COVERAGE:-"mlp_row_parallel=False attention=True"}
+CACHE_FP8_WEIGHT=${HL_CACHE_FP8_WEIGHT:-1}
+CACHE_FP8_WEIGHT_FWD=${HL_CACHE_FP8_WEIGHT_FWD:-1}
 
 if [[ -z "${MEGATRON_LM_ROOT}" ]]; then
     MEGATRON_LM_ROOT=$(realpath "$(dirname "$0")"/../../)
@@ -270,6 +272,10 @@ else
     PT_TE_LIMIT_GRAPH_SIZE=${HL_TE_LIMIT_GRAPH_SIZE:-0}
 fi
 
+if [[ "${LLAMA_VER}" = "3.1" ]] && [[ "${LLAMA_MODEL_SIZE}" = "8" ]]; then
+    CACHE_FP8_WEIGHT=${HL_CACHE_FP8_WEIGHT:-0}
+    CACHE_FP8_WEIGHT_FWD=${HL_CACHE_FP8_WEIGHT_FWD:-0}
+fi
 # Set training command
 CMD=""
 if [[ "${LAUNCHER_TYPE}" = "mpirun" ]]; then
@@ -432,6 +438,10 @@ if [[ "${TRANSFORMER_IMPL}" = "transformer_engine" && "${FP8}" -eq 1 ]]; then
     if [[ "${FP8_AMAX_REDUCE}" -eq 1 ]]; then
         CMD="${CMD} --fp8-amax-reduce"
     fi
+
+    CMD="${CMD} --cache-fp8-weight ${CACHE_FP8_WEIGHT}"
+    CMD="${CMD} --cache-fp8-weight-fwd ${CACHE_FP8_WEIGHT_FWD}"
+
 fi
 
 # handle kill switch file argument

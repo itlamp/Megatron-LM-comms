@@ -766,6 +766,15 @@ def core_transformer_config_from_args(args, config_class=None):
 def _add_transformer_engine_args(parser):
     group = parser.add_argument_group(title='Transformer-Engine')
 
+    group.add_argument('--cache-fp8-weight',
+                       type=lambda x: x.lower() in ['true', '1'],
+                       default=True,
+                       help='Cache fp8 weight from forward to backward. \
+                           This will increase memory usage, but improve performance.')
+    group.add_argument('--cache-fp8-weight-fwd',
+                       type=lambda x: x.lower() in ['true', '1'],
+                       default=True,
+                       help='In forward, calculate fp8 weight only once for the entire batch.')
     group.add_argument('--fp8-format', default=None,
                        choices=['e4m3', 'hybrid', 'e5m2'],
                        help='Which fp8 format scheme to use for FP8 tensors in the forward and backward pass',
