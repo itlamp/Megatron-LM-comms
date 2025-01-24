@@ -305,11 +305,11 @@ def linear_with_frozen_weight(
     weight: torch.Tensor,
     bias: Optional[torch.Tensor],
     gradient_accumulation_fusion: bool,
-    async_grad_allreduce: bool,
+    allreduce_dgrad: bool,
     sequence_parallel: bool,
     grad_output_buffer: Optional[List[torch.Tensor]] = None,
     wgrad_deferral_limit: None = None,
-    allreduce_dgrad: bool = None,
+    async_grad_allreduce: bool = None,
 ) -> torch.Tensor:
     """Linear layer execution with weight.requires_grad == False.
 
@@ -363,12 +363,11 @@ def linear_with_frozen_weight(
     else:
         input = input
 
-    if allreduce_dgrad is None:
+    if async_grad_allreduce is not None:
         warnings.warn(
-            "`async_grad_allreduce` is deprecated and will be removed in a future release. "
-            "Please ue `allreduce_dgrad` instead."
+            "async_grad_allreduce is deprecated, not in use anymore and will"
+            " be fully removed with 0.10.0. Please use allreduce_dgrad instead."
         )
-        allreduce_dgrad = async_grad_allreduce
 
     args = [input, weight, bias, allreduce_dgrad]
 
@@ -926,7 +925,6 @@ class ColumnParallelLinear(torch.nn.Module):
             weight=weight,
             bias=bias,
             gradient_accumulation_fusion=self.gradient_accumulation_fusion,
-            async_grad_allreduce=allreduce_dgrad,
             sequence_parallel=sequence_parallel,
             grad_output_buffer=(
                 self.grad_output_buffer if self.config.defer_embedding_wgrad_compute else None
@@ -1159,7 +1157,6 @@ class RowParallelLinear(torch.nn.Module):
             weight=self.weight,
             bias=None,
             gradient_accumulation_fusion=self.gradient_accumulation_fusion,
-            async_grad_allreduce=allreduce_dgrad,
             sequence_parallel=False,
             grad_output_buffer=None,
             allreduce_dgrad=allreduce_dgrad,
