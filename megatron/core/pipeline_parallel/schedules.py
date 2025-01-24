@@ -482,6 +482,12 @@ def forward_backward_no_pipelining(
             call_mark_step()
             if not forward_only:
                 backward_step(input_tensor, output_tensor, output_tensor_grad, model_type, config)
+            if (
+                hasattr(config, "micro_batch_sync_interval")
+                and config.micro_batch_sync_interval
+                and i % config.micro_batch_sync_interval == 0
+            ):
+                torch.cuda.synchronize()
 
     # Run computation for last microbatch out of context handler (want to
     # synchronize gradients).

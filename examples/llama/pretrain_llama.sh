@@ -294,6 +294,7 @@ elif [[ "${LAUNCHER_TYPE}" = "torchrun" ]]; then
     fi
     export PT_HPU_GPU_MIGRATION=${PT_HPU_GPU_MIGRATION}
     export PT_TE_ENFORCE_BF16_AMAX_REDUCTION=${PT_TE_ENFORCE_BF16_AMAX_REDUCTION}
+    export PT_TE_LIMIT_GRAPH_SIZE=${PT_TE_LIMIT_GRAPH_SIZE}
     CMD="${CMD} torchrun"
     CMD="${CMD} --nnodes ${NUM_NODES}"
     CMD="${CMD} --nproc-per-node ${DEVICES_PER_NODE}"
@@ -371,6 +372,13 @@ CMD="${CMD} \
 
 if [[ "${SEQ_PARALLEL}" -eq 1 ]]; then
     CMD="${CMD} --sequence-parallel"
+fi
+
+
+# Enable device sync at every micro batch execution level only for LLaMa 3.1 8B scenario
+if [[ "${LLAMA_VER}" = "3.1" ]] && [[ "${LLAMA_MODEL_SIZE}" = "8" ]] && [[ ${DP} = 8 ]] && [[ $((NUM_NODES*DEVICES_PER_NODE)) = 8 ]]; then
+    TRAIN_MICRO_BATCH_SYNC_INTERVAL=${HL_MICRO_BATCH_SYNC_INTERVAL:-1}
+    CMD="${CMD} --micro-batch-sync-interval ${TRAIN_MICRO_BATCH_SYNC_INTERVAL}"
 fi
 
 if [[ "${LLAMA_VER}" = "2" ]] && [[ "${LLAMA_MODEL_SIZE}" = "7" ]] && [[ ${DP} = 8 ]] && [[ $((NUM_NODES*DEVICES_PER_NODE)) = 8 ]]; then

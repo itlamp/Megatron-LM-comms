@@ -365,6 +365,9 @@ class TransformerConfig(ModelParallelConfig):
     enable_compiled_autograd: bool = False
     """"When set to true, enable compiled autograd"""
 
+    micro_batch_sync_interval: int = 0
+    """Training CPU-GPU synchronization at micro batch interval, to ensure that CPU is not running too far ahead of GPU."""
+
     config_logger_dir: str = ""
     """When non-empty, dumps entry-point configs to config_logger_dir"""
 
