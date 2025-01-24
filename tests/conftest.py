@@ -65,12 +65,6 @@ unit_tests_to_deselect = {
         'tests/unit_tests/inference/test_modelopt_gpt_model.py::TestModelOptGPTModel::test_load_te_state_dict_pre_hook',
         'tests/unit_tests/transformer/test_spec_customization.py::TestSpecCustomization::test_build_module',
     ],
-    'https://jira.habana-labs.com/browse/SW-202749': [
-        'tests/unit_tests/transformer/moe/test_a2a_token_dispatcher.py::TestAlltoAllDispatcher::test_capacity_padding_forward_backward[1-8]',
-        'tests/unit_tests/transformer/moe/test_a2a_token_dispatcher.py::TestAlltoAllDispatcher::test_capacity_padding_forward_backward[8-1]',
-        'tests/unit_tests/transformer/moe/test_a2a_token_dispatcher.py::TestAlltoAllDispatcher::test_capacity_padding_forward_backward[4-2]',
-        'tests/unit_tests/transformer/moe/test_a2a_token_dispatcher.py::TestAlltoAllDispatcher::test_capacity_padding_forward_backward[1-1]',
-    ],
     'https://jira.habana-labs.com/browse/SW-202752': [
         'tests/unit_tests/transformer/test_spec_customization.py::TestSpecCustomization::test_sliding_window_attention'
     ],

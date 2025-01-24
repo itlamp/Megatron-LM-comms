@@ -1,10 +1,9 @@
-# Copyright (C) 2025 Intel Corporation
+# © 2024-2025 Intel Corporation
 # Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 
 import pytest
 import torch
 
-from megatron.core.transformer.moe.moe_utils import permute, unpermute
 from tests.unit_tests.test_utilities import Utils
 from tests.unit_tests.transformer.moe.test_token_dispatcher import MoEModelTestContainer
 
@@ -88,7 +87,7 @@ class TestAlltoAllDispatcher:
             moe_router_load_balancing_type="aux_loss",
             moe_token_dispatcher_type="alltoall",
             moe_token_drop_policy="probs",
-            moe_expert_capacity_factor=0.5,
+            moe_expert_capacity_factor=0.6,
             moe_pad_expert_input_to_capacity=True,
         )
         container.dispatcher_drop_and_pad_test()

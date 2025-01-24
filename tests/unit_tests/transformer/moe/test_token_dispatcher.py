@@ -9,9 +9,7 @@ import torch
 from megatron.core import parallel_state
 from megatron.core.models.gpt.gpt_layer_specs import get_gpt_layer_with_transformer_engine_spec
 from megatron.core.transformer.moe.moe_layer import MoELayer
-from megatron.core.transformer.moe.moe_utils import permute, unpermute
 from megatron.core.transformer.transformer_config import TransformerConfig
-from megatron.core.utils import is_real_cuda_device_available
 from megatron.training.initialize import _set_random_seed
 from tests.unit_tests.test_utilities import Utils
 
@@ -48,7 +46,6 @@ class MoEModelTestContainer:
         self.local_expert_indices = [
             local_expert_indices_offset + i for i in range(self.num_local_experts)
         ]
-
         self.config = TransformerConfig(
             tensor_model_parallel_size=tp_size,
             expert_model_parallel_size=ep_size,
@@ -64,7 +61,7 @@ class MoEModelTestContainer:
             num_layers=1,
             moe_extended_tp=kwargs.get("moe_extended_tp", False),
             moe_grouped_gemm=kwargs.get("moe_grouped_gemm", False),
-            hidden_size=kwargs.get("hidden_size", 1024),
+            hidden_size=kwargs.get("hidden_size", 16),
             num_attention_heads=kwargs.get("num_attention_heads", 8),
             use_cpu_initialization=kwargs.get("use_cpu_initialization", True),
             sequence_parallel=tp_size > 1,
@@ -73,13 +70,17 @@ class MoEModelTestContainer:
         )
 
         # init moe layer
+        self.moe_layer = self.new_moe_layer()
+
+    def new_moe_layer(self):
         transformer_layer_spec = get_gpt_layer_with_transformer_engine_spec(
-            num_experts=num_moe_experts, moe_grouped_gemm=kwargs.get("moe_grouped_gemm", False)
+            num_experts=self.config.num_moe_experts, moe_grouped_gemm=self.config.moe_grouped_gemm
         )
-        self.moe_layer = MoELayer(
-            self.config, transformer_layer_spec.submodules.mlp.submodules
+        moe_layer = MoELayer(
+            copy.deepcopy(self.config), transformer_layer_spec.submodules.mlp.submodules
         ).cuda()
-        self.moe_layer.set_layer_number(0)
+        moe_layer.set_layer_number(0)
+        return moe_layer
 
     def __del__(self):
         torch.distributed.barrier()
@@ -135,12 +136,10 @@ class MoEModelTestContainer:
     @pytest.mark.internal
     def dispacher_capacity_test(self):
         moe_layer = self.moe_layer
-        hidden_states = torch.randn((256, moe_layer.config.hidden_size))
+        hidden_states = torch.randn((16, moe_layer.config.hidden_size))
         hidden_states = hidden_states.cuda()
         hidden_states.requires_grad = True
         probs, indices = moe_layer.router(hidden_states)
-        tp_size = moe_layer.config.tensor_model_parallel_size
-        tp_rank = parallel_state.get_tensor_model_parallel_rank()
 
         # Create the answer.
         prob_mask = probs != 0
@@ -151,8 +150,6 @@ class MoEModelTestContainer:
         (permuted_local_hidden_states, tokens_per_expert) = (
             moe_layer.token_dispatcher.token_permutation(hidden_states, probs, indices)
         )
-
-        print(f"Dispatched tokens per expert: {tokens_per_expert}")
 
         permuted_local_hidden_states /= moe_layer.config.tensor_model_parallel_size
 
@@ -173,8 +170,8 @@ class MoEModelTestContainer:
     def dispatcher_drop_and_pad_test(self):
         "Test if the tokens are dropped and padded correctly"
         moe_layer = self.moe_layer
-        moe_layer_2 = copy.deepcopy(moe_layer)
-        hidden_states = torch.randn((256, moe_layer.config.hidden_size)).cuda()
+
+        hidden_states = torch.randn((16, moe_layer.config.hidden_size)).cuda()
         hidden_states.requires_grad = True
 
         # Create the answer.
@@ -204,6 +201,11 @@ class MoEModelTestContainer:
         hidden_states.grad = None
         torch.cuda.synchronize()
         # End
+
+        moe_layer_2 = self.new_moe_layer()
+        moe_layer_2.load_state_dict(moe_layer.state_dict())
+        moe_layer_2.config.moe_pad_expert_input_to_capacity = True
+        moe_layer_2.token_dispatcher.drop_and_pad = True
 
         probs_2, indices_2 = moe_layer_2.router(hidden_states)
         (permuted_input_2, tokens_per_expert) = moe_layer_2.token_dispatcher.token_permutation(
