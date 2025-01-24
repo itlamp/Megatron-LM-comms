@@ -715,7 +715,7 @@ def setup_model_and_optimizer(model_provider_func,
             optimizer.reload_model_params()
 
     if args.use_torch_compile:
-        model[0] = torch.compile(model[0], backend='hpu_backend')
+        model[0] = torch.compile(model[0], backend='hpu_backend', dynamic=False)
 
     # Convert checkpoint format.
     if args.ckpt_convert_format is not None:
