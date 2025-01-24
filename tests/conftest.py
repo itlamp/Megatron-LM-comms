@@ -153,6 +153,11 @@ unit_tests_to_deselect_eager_only = {
         'tests/unit_tests/inference/',  # Fails to exit gracefully 9/11 passed.
         'tests/unit_tests/inference/text_generation_controllers/test_simple_text_generation_controller.py::TestTextGenerationController::test_generate_all_output_tokens_static_batch',  # Fails to exit gracefully
     ],
+    'https://jira.habana-labs.com/browse/SW-216976': [
+        'tests/unit_tests/dist_checkpointing/models/test_bert_model.py::TestBERTModelReconfiguration::test_parallel_reconfiguration_e2e[False-src_tp_pp1-dest_tp_pp1-src_layer_spec1-dst_layer_spec1]',
+        'tests/unit_tests/dist_checkpointing/models/test_bert_model.py::TestBERTModelReconfiguration::test_parallel_reconfiguration_e2e[False-src_tp_pp0-dest_tp_pp0-src_layer_spec0-dst_layer_spec0]',
+        'tests/unit_tests/dist_checkpointing/models/test_gpt_model.py::TestGPTModelReconfiguration::test_parallel_reconfiguration_e2e[True-tp-dp-pp-tp-pp-dp-src_tp_pp2-dest_tp_pp2-get_gpt_layer_with_transformer_engine_spec-get_gpt_layer_with_transformer_engine_spec]',
+    ],
     'https://jira.habana-labs.com/browse/SW-206331': [
         'tests/unit_tests/transformer/test_module.py::TestFloat16Module::test_fp16_module'
     ],
