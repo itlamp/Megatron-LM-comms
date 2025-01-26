@@ -91,3 +91,23 @@ class TestAlltoAllDispatcher:
             moe_pad_expert_input_to_capacity=True,
         )
         container.dispatcher_drop_and_pad_test()
+
+    @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA not available")
+    @pytest.mark.internal
+    @pytest.mark.timeout(120)
+    @pytest.mark.parametrize("tp_size,ep_size", [(1, 8), (8, 1), (4, 2), (1, 1)])
+    @pytest.mark.parametrize("num_cbins", [2, 4, 6])
+    def test_capacity_bins(self, tp_size, ep_size, num_cbins):
+        container = MoEModelTestContainer(
+            tp_size=tp_size,
+            ep_size=ep_size,
+            pp_size=1,
+            num_moe_experts=8,
+            moe_router_topk=2,
+            moe_router_load_balancing_type="aux_loss",
+            moe_token_dispatcher_type="alltoall",
+            moe_token_drop_policy="probs",
+            moe_pad_expert_input_to_capacity=True,
+            moe_capacity_bins_num=num_cbins,
+        )
+        container.capacity_bins_test()

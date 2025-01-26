@@ -29,6 +29,7 @@ class MoEModelTestContainer:
         moe_expert_capacity_factor=None,
         moe_pad_expert_input_to_capacity=False,
         moe_aux_loss_coeff=0.1,
+        moe_capacity_bins_num=0,
         deterministic_mode=False,
         **kwargs,
     ):
@@ -57,6 +58,7 @@ class MoEModelTestContainer:
             moe_token_dispatcher_type=moe_token_dispatcher_type,
             moe_expert_capacity_factor=moe_expert_capacity_factor,
             moe_pad_expert_input_to_capacity=moe_pad_expert_input_to_capacity,
+            moe_capacity_bins_num=moe_capacity_bins_num,
             moe_aux_loss_coeff=moe_aux_loss_coeff,
             num_layers=1,
             moe_extended_tp=kwargs.get("moe_extended_tp", False),
@@ -224,6 +226,51 @@ class MoEModelTestContainer:
         assert torch.allclose(
             hidden_states.grad, backward_answer
         ), "Gradient of hidden states should be same as hidden states"
+
+    def capacity_bins_test(self):
+        "Test if the tokens are dropped and padded correctly"
+        moe_layer = self.moe_layer
+        sequence_length = 1024
+        hidden_states = torch.randn((sequence_length, moe_layer.config.hidden_size)).cuda()
+        hidden_states.requires_grad = True
+
+        probs_1, indices_1 = moe_layer.router(hidden_states)
+        (permuted_input_1, tokens_per_expert) = moe_layer.token_dispatcher.token_permutation(
+            hidden_states, probs_1, indices_1
+        )
+        torch.distributed.barrier()
+        forward_answer, restored_bias = moe_layer.token_dispatcher.token_unpermutation(
+            permuted_input_1
+        )
+        torch.autograd.backward(forward_answer, forward_answer)
+        backward_answer = hidden_states.grad.clone().detach()
+        hidden_states.grad = None
+        torch.cuda.synchronize()
+        # End
+
+        moe_layer_2 = self.new_moe_layer()
+        moe_layer_2.load_state_dict(moe_layer.state_dict())
+        moe_layer_2.config.moe_pad_expert_input_to_capacity = True
+        moe_layer_2.token_dispatcher.drop_and_pad = True
+        moe_layer_2.config.moe_capacity_bins_num = 0
+        moe_layer_2.config.moe_expert_capacity_factor = 4.0
+        moe_layer_2.router.capacity_bins = None
+
+        probs_2, indices_2 = moe_layer_2.router(hidden_states)
+        (permuted_input_2, tokens_per_expert_2) = moe_layer_2.token_dispatcher.token_permutation(
+            hidden_states, probs_2, indices_2
+        )
+        restored_hidden_states, restored_bias = moe_layer_2.token_dispatcher.token_unpermutation(
+            permuted_input_2
+        )
+        torch.distributed.barrier()
+        assert tokens_per_expert.sum() > sequence_length, "Tokens were dropped."
+        assert (
+            tokens_per_expert.sum() < tokens_per_expert_2.sum()
+        ), "Excessive padding due to bin sizes."
+        assert torch.allclose(
+            restored_hidden_states, forward_answer
+        ), "Restored hidden states does not match"
 
     def set_params(self):
         # TODO: Set consistent parameters for various parallelisms.
