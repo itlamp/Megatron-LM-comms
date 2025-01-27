@@ -968,21 +968,21 @@ def training_log(loss_dict, total_loss_dict, learning_rate, decoupled_learning_r
                 wandb_writer.log({'params-norm': params_norm}, iteration)
         if args.log_memory_to_tensorboard:
             mem_stats = torch.cuda.memory_stats()
-            writer.add_scalar(
-                "mem-reserved-bytes",
-                mem_stats["reserved_bytes.all.current"],
-                iteration,
-            )
-            writer.add_scalar(
-                "mem-allocated-bytes",
-                mem_stats["allocated_bytes.all.current"],
-                iteration,
-            )
-            writer.add_scalar(
-                "mem-allocated-count",
-                mem_stats["allocation.all.current"],
-                iteration,
-            )
+            if is_real_cuda_device_available():
+                mem_keys = {
+                    "mem-reserved-bytes": "reserved_bytes.all.current",
+                    "mem-allocated-bytes": "allocated_bytes.all.current",
+                    "mem-allocated-count": "allocation.all.current",
+                }
+            else:
+                mem_keys = {
+                    "mem-reserved-bytes": "Limit",
+                    "mem-allocated-bytes": "MaxInUse",
+                    "mem-allocated-count": "TotalSystemAllocs",
+                }
+
+            for mem_key, mem_stat_key in mem_keys.items():
+                writer.add_scalar(mem_key, mem_stats[mem_stat_key], iteration)
 
     if args.num_experts is not None:
         moe_loss_scale = 1 / get_num_microbatches()
