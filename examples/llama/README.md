@@ -27,7 +27,6 @@ Users bear sole liability and responsibility to follow and comply with any third
     | ---------------------- | ----------------- | ------------------- | -------------------- | ------- |
     | LLaMA 2                | PyTorch           | Pretraining         | [Use Policy](https://github.com/meta-llama/llama-models/blob/main/models/llama2/USE_POLICY.md) | [License](https://github.com/meta-llama/llama-models/blob/main/models/llama2/LICENSE) |
     | LLaMA 3.1              | PyTorch           | Pretraining         | [Use Policy](https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/USE_POLICY.md) | [License](https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/LICENSE) |
-    | Meta LLaMA 3 Tokenizer | PyTorch           | Tokenizer Support   | [Use Policy](https://github.com/meta-llama/llama3/blob/main/USE_POLICY.md) | [License](https://github.com/meta-llama/llama3/blob/main/LICENSE) |
 
 ## Prerequisites
 * When creating Docker container, set the shared memory size as 10 GB through the Docker run command:
