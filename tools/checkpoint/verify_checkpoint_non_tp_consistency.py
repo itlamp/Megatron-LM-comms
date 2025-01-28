@@ -222,7 +222,7 @@ def verify_equal_params(params, tp):
 
 
 def update_model_optim_rng_non_sharded_params(params, model_type, filename, pp_index, tp_index, ep_index):
-    sd = torch.load(filename, map_location=torch.device("cpu"))['model']
+    sd = torch.load(filename, map_location=torch.device("cpu"), weights_only=False)['model']
     model_optim_rng_patterns = get_model_optim_rng_patterns_for_non_sharded(model_type)
     for key in sd.keys():
         if not any(re.match(model_optim_rng_pattern, key) for model_optim_rng_pattern in model_optim_rng_patterns):

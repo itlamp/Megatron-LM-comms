@@ -253,7 +253,7 @@ def merge_transformers_sharded_states(path, num_checkpoints):
         if not os.path.exists(checkpoint_path):
             checkpoint_path = os.path.join(path, f"pytorch_model-{i}-of-{num_checkpoints}.bin")
             assert os.path.exists(checkpoint_path), f"Cannot find checkpoint {checkpoint_path}"
-        current_chunk = torch.load(checkpoint_path, map_location=device)
+        current_chunk = torch.load(checkpoint_path, map_location=device, weights_only=False)
         state_dict.update(current_chunk)
     return state_dict
 
@@ -300,7 +300,7 @@ def get_megatron_sharded_states(
         if not os.path.exists(checkpoint_path):
             raise FileNotFoundError(f"Checkpoint not found in {checkpoint_path}")
 
-        state_dict = torch.load(checkpoint_path, map_location=device)
+        state_dict = torch.load(checkpoint_path, map_location=device, weights_only=False)
 
         tp_state_dicts.append(state_dict)
 
@@ -594,7 +594,7 @@ def convert_checkpoint_from_megatron_to_transformers(args):
             rank0_ckpt_path = os.path.join(state_path, sub_dir, "model_optim_rng.pt")
             break
     print(f"Loading Megatron-LM checkpoint arguments from: {rank0_ckpt_path}")
-    state_dict = torch.load(rank0_ckpt_path, map_location=device)
+    state_dict = torch.load(rank0_ckpt_path, map_location=device, weights_only=False)
     megatron_args = state_dict.get("args", None)
     del state_dict
     if megatron_args is None:

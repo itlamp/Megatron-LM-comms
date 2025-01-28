@@ -280,7 +280,7 @@ def _load_checkpoint(queue, args):
     # Optionally load capacty bins
     if args.load_capacity_bins:
         assert os.path.exists(capacity_bins_path), 'The file for loading capacity bins parameters is missing.'
-        capacity_bins = torch.load(capacity_bins_path)
+        capacity_bins = torch.load(capacity_bins_path, weights_only=False)
 
     validate_args(margs)
 
