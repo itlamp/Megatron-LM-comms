@@ -370,6 +370,7 @@ CMD="${CMD} \
     --log-validation-ppl-to-tensorboard \
     --log-timers-to-tensorboard \
     --load ${LOAD_DIR} \
+    --use-checkpoint-args \
     --eval-interval ${EVAL_INTERVAL} \
     --eval-iters ${EVAL_ITERS} \
     --data-path ${DATA_PATH} \

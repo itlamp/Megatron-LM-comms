@@ -718,12 +718,12 @@ class DistributedOptimizer(MixedPrecisionOptimizer):
 
         # Extract 'step', for non-Apex/TE support.
         if not HAVE_APEX_OR_TE:
-            steps = list(set([g["step"] for g in state_dict["optimizer"]["param_groups"]]))
-            if len(steps) == 0 or steps[0] is None:
-                if steps[0] is None:
-                    steps[0] = iteration
-                else:
-                    steps.append(iteration)
+            try:
+                steps = list(set([g["step"] for g in state_dict["optimizer"]["param_groups"]]))
+            except:
+                steps = []
+            if len(steps) == 0:
+                steps.append(iteration)
             else:
                 steps[0] = iteration
             assert len(steps) == 1
