@@ -196,6 +196,9 @@ unit_tests_to_deselect_eager_only = {
         'tests/unit_tests/dist_checkpointing/models/test_grouped_mlp.py',
         'tests/unit_tests/dist_checkpointing/models/test_sequential_mlp.py',
     ],
+    'https://jira.habana-labs.com/browse/SW-217295': [
+        'tests/unit_tests/dist_checkpointing/test_serialization.py::TestSerialization::test_tensor_shape_mismatch'
+    ],
 }
 
 
