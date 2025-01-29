@@ -376,7 +376,7 @@ def backward_step(input_tensor, output_tensor, output_tensor_grad, model_type, c
     if config.enable_compiled_autograd:
         from torch._dynamo import compiled_autograd
 
-        cag_context = compiled_autograd.enable(torch.compile(backend="hpu_backend", dynamic=False))
+        cag_context = compiled_autograd._enable(torch.compile(backend="hpu_backend", dynamic=False))
 
     with cag_context:
         if config.deallocate_pipeline_outputs:
