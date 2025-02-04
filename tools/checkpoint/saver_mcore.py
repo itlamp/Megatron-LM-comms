@@ -258,6 +258,8 @@ class MCoreMoETESetter(MCoreSetter):
         if model.config.normalization == "LayerNorm":
             cls.set_tensor(l.pre_mlp_layernorm.bias, mlp_norm_bias)
 
+        if model.config.moe_router_fp32:
+            l.mlp.router.to(torch.float32)
         cls.set_tensor(l.mlp.router.weight, router_weight)
 
         if capacity_bins is not None:

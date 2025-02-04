@@ -1,4 +1,4 @@
-# Copyright (C) 2024 Intel Corporation
+# © 2024-2025 Intel Corporation
 # Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 
 from abc import ABC, abstractmethod
@@ -51,7 +51,10 @@ class Router(ABC, MegatronModule):
                     config.init_method(self.weight)
         else:
             config.init_method(self.weight)
-        self.weight.data = self.weight.data.to(dtype=config.params_dtype)
+
+        if not self.config.moe_router_fp32:
+            self.weight.data = self.weight.data.to(dtype=config.params_dtype)
+
         setattr(self.weight, 'sequence_parallel', config.sequence_parallel)
 
     def gating(self, input: torch.Tensor):
@@ -337,7 +340,6 @@ class TopKRouter(Router):
         if self.fp32:
             input_dtype = input.dtype
             input = input.type(torch.float32)
-            self.weight.data = self.weight.data.type(torch.float32)
         # Apply input jitter
         input = self.apply_input_jitter(input)
         logits = self.gating(input)

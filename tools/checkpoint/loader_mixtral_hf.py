@@ -165,6 +165,10 @@ def set_attn_state(args, layer, hf_layer):
 def set_mlp_state(args, layer, hf_layer):
     '''Set MLP params.'''
 
+    if args.moe_router_fp32:
+        layer.mlp.router.to(torch.float32)
+        hf_layer.block_sparse_moe.gate.weight.to(torch.float32)
+
     layer.mlp.router.weight.data.copy_(hf_layer.block_sparse_moe.gate.weight)
 
     mcore_experts = layer.mlp.experts.local_experts

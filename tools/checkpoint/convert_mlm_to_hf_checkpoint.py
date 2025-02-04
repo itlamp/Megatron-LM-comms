@@ -612,7 +612,6 @@ def convert_checkpoint_from_megatron_to_transformers(args):
 
     # params dtype
     dtype_mapping = {
-        "fp8": torch.float8,
         "fp16": torch.float16,
         "fp32": torch.float32,
         "bf16": torch.bfloat16,
