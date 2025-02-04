@@ -6,9 +6,30 @@ TOKENIZER_TYPE=${HL_TOKENIZER_TYPE:-GPT2BPETokenizer}  # Choose from GPT2BPEToke
 TOKENIZER_MODEL=${HL_TOKENIZER_MODEL:-}  # Path for GPTSentencePieceTokenizer or HFTokenizer
 SEQUENCE_LENGTH=${HL_SEQUENCE_LENGTH:-1000000000000000019884624838656}  # Adjust for HFTokenizer
 WORKERS=${HL_WORKERS:-80}  # Adjust based on your system's CPU cores
+PARAM=PT_HPU_LAZY_MODE
 if [[ -z "$MEGATRON_LM_ROOT" ]]; then
     MEGATRON_LM_ROOT=$(realpath $(dirname $0)/../../../)
 fi
+
+# Check for Param
+check_variable_in_file() {
+    local output_dir="$1"      # Directory parameter
+    local param="$2"    # Variable to search for
+
+    # Check if the file exists
+    if [[ -f "$output_dir" ]]; then
+        # If the file exists, search for the variable using grep
+        if grep -q "$param" "$output_dir"; then
+            echo "Variable '$param' found in the file."
+            exit 1
+        else
+            echo "Variable '$param' not found in the file."
+        fi
+    else
+        echo "File not found."
+    fi
+}
+
 # Installation procedure
 #Install Megatron-LM
 export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
@@ -44,7 +65,8 @@ if [ "$TOKENIZER_TYPE" == "GPT2BPETokenizer" ]; then
     mkdir zh_tokenized
     for i in $(seq 0 4);
     do
-      $PYTHON $MEGATRON_LM_ROOT/tools/preprocess_data.py --input zh/oscar-${i}.jsonl --output-prefix zh_tokenized/tokenized${i} --tokenizer-type GPT2BPETokenizer --vocab-file gpt2-vocab.json --merge-file gpt2-merges.txt --append-eod --workers $WORKERS
+      $PYTHON $MEGATRON_LM_ROOT/tools/preprocess_data.py --input zh/oscar-${i}.jsonl --output-prefix zh_tokenized/tokenized${i} --tokenizer-type GPT2BPETokenizer --vocab-file gpt2-vocab.json --merge-file gpt2-merges.txt --append-eod --workers $WORKERS 2>&1 | tee $dir/output${i].txt
+      check_variable_in_file "$dir/output${i].txt" "$PARAM"
     done
 elif [ "$TOKENIZER_TYPE" == "GPTSentencePieceTokenizer" ]; then
     # Tokenize using GPTSentencePieceTokenizer
@@ -52,7 +74,8 @@ elif [ "$TOKENIZER_TYPE" == "GPTSentencePieceTokenizer" ]; then
     mkdir zh_tokenized
     for i in $(seq 0 4);
     do
-      $PYTHON $MEGATRON_LM_ROOT/tools/preprocess_data.py --input zh/oscar-${i}.jsonl --output-prefix zh_tokenized/tokenized${i} --tokenizer-type GPTSentencePieceTokenizer --tokenizer-model $TOKENIZER_MODEL --append-eod --workers $WORKERS
+      $PYTHON $MEGATRON_LM_ROOT/tools/preprocess_data.py --input zh/oscar-${i}.jsonl --output-prefix zh_tokenized/tokenized${i} --tokenizer-type GPTSentencePieceTokenizer --tokenizer-model $TOKENIZER_MODEL --append-eod --workers $WORKERS 2>&1 | tee $dir/output${i].txt
+      check_variable_in_file "$dir/output${i].txt" "$PARAM"
     done
 elif [ "$TOKENIZER_TYPE" == "HFTokenizer" ]; then
     # Tokenize using HFTokenizer
@@ -60,7 +83,8 @@ elif [ "$TOKENIZER_TYPE" == "HFTokenizer" ]; then
     mkdir zh_tokenized
     for i in $(seq 0 4);
     do
-      $PYTHON $MEGATRON_LM_ROOT/tools/preprocess_data.py --input zh/oscar-${i}.jsonl --output-prefix zh_tokenized/tokenized${i} --tokenizer-type HFTokenizer --tokenizer-model $TOKENIZER_MODEL --append-eod --workers $WORKERS --seq-length 1000000000000000019884624838656
+      $PYTHON $MEGATRON_LM_ROOT/tools/preprocess_data.py --input zh/oscar-${i}.jsonl --output-prefix zh_tokenized/tokenized${i} --tokenizer-type HFTokenizer --tokenizer-model $TOKENIZER_MODEL --append-eod --workers $WORKERS --seq-length 1000000000000000019884624838656 2>&1 | tee $dir/output${i].txt
+      check_variable_in_file "$dir/output${i].txt" "$PARAM"
     done
 else
     echo "Unsupported tokenizer type: $TOKENIZER_TYPE"
@@ -69,7 +93,8 @@ fi
 # Step 4: Merge tokenized files into a single file
 echo "Merging tokenized files..."
 mkdir zh_tokenized_merged
-$PYTHON $MEGATRON_LM_ROOT/tools/merge_datasets.py --input zh_tokenized --output-prefix zh_tokenized_merged/tokenized_text_document
+$PYTHON $MEGATRON_LM_ROOT/tools/merge_datasets.py --input zh_tokenized --output-prefix zh_tokenized_merged/tokenized_text_document 2>&1 | tee $dir/merge_output.txt
+check_variable_in_file "$dir/merge_output.txt" "$PARAM"
 # Final message
 echo "Data Preprocessing completed."
 # Clean Folder
