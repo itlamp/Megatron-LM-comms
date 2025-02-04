@@ -340,6 +340,7 @@ class TopKRouter(Router):
         if self.fp32:
             input_dtype = input.dtype
             input = input.type(torch.float32)
+            self.weight.data = self.weight.data.type(torch.float32)
         # Apply input jitter
         input = self.apply_input_jitter(input)
         logits = self.gating(input)
