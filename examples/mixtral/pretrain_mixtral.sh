@@ -41,6 +41,7 @@ MICRO_BATCH=${HL_MICRO_BATCH:-1}
 OPTIMIZER=${HL_OPTIMIZER:-fusedadamw}
 DROPOUT=${HL_DROPOUT:-0.0}
 LR_WARMUP_ITERS=${HL_LR_WARMUP_ITERS:-2000}
+USE_CPU_INIT=${HL_USE_CPU_INIT:-0}
 
 MOE_EXPERT_CAPACITY_FACTOR=${HL_MOE_EXPERT_CAPACITY_FACTOR:-}
 MOE_TOKEN_DROP_POLICY=${HL_MOE_TOKEN_DROP_POLICY:-probs}  # either probs or position
@@ -52,7 +53,9 @@ MOE_TOKEN_DISTRIBUTION_LOGGING=${HL_MOE_TOKEN_DISTRIBUTION_LOGGING:-0}
 MOE_TOKEN_DISTRIBUTION_LOGGING_INTERVAL=${HL_MOE_TOKEN_DISTRIBUTION_LOGGING_INTERVAL:-50}
 MOE_ROUTER_PRE_SOFTMAX=${HL_MOE_ROUTER_PRE_SOFTMAX:-1}
 MOE_ROUTER_FP32=${HL_MOE_ROUTER_FP32:-1}
-
+MOE_DYNAMIC=${HL_MOE_DYNAMIC:-0}
+MOE_PERMUTED_WEIGHTS=${HL_MOE_PERMUTED_WEIGHTS:-1}
+MOE_FUSED_WEIGHTS=${HL_MOE_FUSED_WEIGHTS:-1}
 
 MOE_NUM_CAPACITY_BINS=${HL_MOE_NUM_CAPACITY_BINS:-10}
 MOE_CAPACITY_BINS=${HL_MOE_CAPACITY_BINS:-}
@@ -97,6 +100,7 @@ PROFILE_STEP_START=${HL_PROFILE_STEP_START:-3}
 PROFILE_STEP_END=${HL_PROFILE_STEP_END:-4}
 
 FP8=${HL_FP8:-0}
+BF16=${HL_BF16:-1}
 TRANSFORMER_IMPL=${HL_TRANSFORMER_IMPL:-transformer_engine}
 FP8_FORMAT=${HL_FP8_FORMAT:-hybrid} # hybrid or e5m2
 FP8_MARGIN=${HL_FP8_MARGIN:-0}
@@ -335,7 +339,6 @@ CMD="${CMD} \
     --weight-decay 0.1 \
     --train-iters ${TRAIN_ITERS} \
     --clip-grad 1.0 \
-    --bf16 \
     --optimizer ${OPTIMIZER} \
     --tensor-model-parallel-size ${TP} \
     --pipeline-model-parallel-size ${PP} \
@@ -356,6 +359,12 @@ CMD="${CMD} \
     "
 
 # -------------
+# Precision fp32->bf16
+if [ $BF16 -eq 1 ]; then
+    CMD="${CMD} --bf16"
+fi
+
+# -------------
 # Flash Attention
 
 if [ $USE_FLASH_ATTN -eq 1 ]; then
@@ -370,13 +379,6 @@ CMD="${CMD} --moe-router-topk ${MOE_TOPK}"
 CMD="${CMD} --moe-router-load-balancing-type aux_loss"
 CMD="${CMD} --moe-aux-loss-coeff ${MOE_AUX_LOSS_COEFF}"
 CMD="${CMD} --moe-token-dispatcher-type ${TOKEN_DISPATCHER_TYPE}"
-if [ ! -z "$MOE_EXPERT_CAPACITY_FACTOR" ]; then
-    CMD="${CMD} --moe-expert-capacity-factor ${MOE_EXPERT_CAPACITY_FACTOR}"
-    CMD="${CMD} --moe-token-drop-policy ${MOE_TOKEN_DROP_POLICY}"
-fi
-if [ $MOE_PAD_EXPERT_INPUT_TO_CAPACITY -eq 1 ]; then
-    CMD="${CMD} --moe-pad-expert-input-to-capacity"
-fi
 if [ -n "$MOE_ZLOSS_COEFF" ]; then
     CMD="${CMD} --moe-z-loss-coeff ${MOE_ZLOSS_COEFF}"
 fi
@@ -390,7 +392,26 @@ fi
 if [ $MOE_ROUTER_FP32 -eq 1 ]; then
     CMD="${CMD} --moe-router-fp32"
 fi
-
+if [ $MOE_DYNAMIC -eq 1 ]; then
+    CMD="${CMD} --moe-dynamic-hpu"
+    if [ $MOE_PERMUTED_WEIGHTS -eq 1 ]; then
+        CMD="${CMD} --moe-permuted-weights"
+    fi
+    if [ $MOE_FUSED_WEIGHTS -eq 1 ]; then
+        CMD="${CMD} --moe-fused-weights"
+    fi
+    echo "While using Dynamic MoE HPU Kernel - IntelDynamicMLP capacity settings and padding are set to None!"
+    MOE_NUM_CAPACITY_BINS=0
+    MOE_PAD_EXPERT_INPUT_TO_CAPACITY=""
+    MOE_EXPERT_CAPACITY_FACTOR=""
+fi
+if [ ! -z "$MOE_EXPERT_CAPACITY_FACTOR" ]; then
+    CMD="${CMD} --moe-expert-capacity-factor ${MOE_EXPERT_CAPACITY_FACTOR}"
+    CMD="${CMD} --moe-token-drop-policy ${MOE_TOKEN_DROP_POLICY}"
+fi
+if [ $MOE_PAD_EXPERT_INPUT_TO_CAPACITY -eq 1 ]; then
+    CMD="${CMD} --moe-pad-expert-input-to-capacity"
+fi
 
 # ---------------------------
 # MoE Capacity Bins arguments
@@ -485,6 +506,10 @@ fi
 
 if [ ! -z "$CACHE_PATH" ]; then
     CMD="${CMD} --data-cache-path ${CACHE_PATH}"
+fi
+
+if [ $USE_CPU_INIT -eq 1 ]; then
+    CMD="${CMD} --use-cpu-initialization"
 fi
 
 # fp8 args

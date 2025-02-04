@@ -182,7 +182,6 @@ class TopKRouter(Router):
             pad_to_capacity=self.config.moe_pad_expert_input_to_capacity,
             drop_policy=self.config.moe_token_drop_policy,
             use_pre_softmax=self.config.moe_router_pre_softmax,
-            deterministic_mode=self.config.deterministic_mode,
             capacity_bins=self.capacity_bins,
         )
 

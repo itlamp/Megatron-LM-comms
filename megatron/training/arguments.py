@@ -2019,6 +2019,13 @@ def _add_moe_args(parser):
                        help='Enable token distribution logging for MoE.')
     group.add_argument('--moe-token-distribution-logging-interval', type=int, default=50,
                        help='Interval for token distribution logging.')
+    group.add_argument('--moe-dynamic-hpu', action='store_true',
+                    help='Leverage Gaudi fused Dynamic MoE Kernel to accelerate dropless training.')
+    group.add_argument('--moe-permuted-weights', action='store_true', 
+                     help='Use permuted Dynamic MoE weights (OptimumHabana/vLLM format).')
+    group.add_argument('--moe-fused-weights', action='store_true',
+                     help='Use fused Dynamic MoE weights (vLLM format).')
+   
     # Token dropping arguments
     group.add_argument('--moe-expert-capacity-factor', type=float, default=None,
                        help='The capacity factor for each expert, None means no token will be dropped.')

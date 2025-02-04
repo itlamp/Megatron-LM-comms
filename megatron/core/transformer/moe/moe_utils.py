@@ -338,7 +338,6 @@ def topk_softmax_with_capacity(
     pad_to_capacity: bool = False,
     drop_policy: str = "probs",
     use_pre_softmax: bool = False,
-    deterministic_mode: bool = False,
     capacity_bins: Union[CapacityBins, None] = None,
 ):
     """Apply capacity and padding to the top-k selection.
@@ -382,19 +381,15 @@ def topk_softmax_with_capacity(
         scores, top_indices = torch.topk(logits, k=topk, dim=1)
         probs = torch.softmax(scores, dim=-1, dtype=torch.float32).type_as(logits)
 
+    # TopK selection, maskout unused experts
+    topk_masked_gates = torch.zeros_like(logits).scatter(1, top_indices, probs)
+    topk_mask = torch.zeros_like(logits).scatter(1, top_indices, 1)
+    tokens_per_expert_before_capacity = topk_mask.sum(dim=0)
+
     if capacity_factor is None and capacity_bins is None:  # keep all tokens
-        # TopK without capacity
-        if deterministic_mode:
-            tokens_per_expert = torch.bincount(top_indices.view(-1), minlength=num_experts)
-        else:
-            tokens_per_expert = torch.histc(top_indices, bins=num_experts, min=0, max=num_experts)
-        return probs, top_indices, tokens_per_expert
+        return probs, top_indices, tokens_per_expert_before_capacity
 
     else:
-        # TopK selection, maskout unused experts
-        topk_masked_gates = torch.zeros_like(logits).scatter(1, top_indices, probs)
-        topk_mask = torch.zeros_like(logits).scatter(1, top_indices, 1)
-        tokens_per_expert_before_capacity = topk_mask.sum(dim=0)
 
         if capacity_bins is None:
             # TopK with capacity factor

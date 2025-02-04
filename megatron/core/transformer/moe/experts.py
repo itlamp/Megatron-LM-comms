@@ -1,3 +1,4 @@
+# Copyright (C) 2025 Intel Corporation
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 
 from copy import deepcopy
@@ -76,7 +77,6 @@ class GroupedMLP(MegatronModule):
             # see https://arxiv.org/pdf/2002.05202.pdf
             fc1_output_size *= 2
         fc1_output_size_per_partition = divide(fc1_output_size, tp_size)
-
         fc2_input_size = self.config.ffn_hidden_size * self.num_local_experts
         fc2_input_size_per_partition = divide(fc2_input_size, tp_size)
 
@@ -147,6 +147,7 @@ class GroupedMLP(MegatronModule):
                     partition_dim=0,
                     expert_parallel=self.expert_parallel,
                 )
+
         setattr(self.weight1, 'allreduce', not self.expert_parallel)
         setattr(self.weight2, 'allreduce', not self.expert_parallel)
 
@@ -594,3 +595,136 @@ class SequentialMLP(MegatronModule):
 
             sharded_state_dict.update(expert_state_dict)
         return sharded_state_dict
+
+
+class IntelDynamicMLP(MegatronModule):
+    """An efficient implementation of the Experts layer using Synapse Fused MoE kernel.
+
+    This class is designed to execute multiple experts in parallel, thereby maximizing computational efficiency. It can process expert FFN with 2 (default) or 3 separate weight tensors and different activation functions: silu, gelu, relu.
+    """
+
+    def __init__(self, num_local_experts: int, config: TransformerConfig):
+        super().__init__(config=config)
+
+        self.config: TransformerConfig = config
+        self.num_local_experts = num_local_experts
+        assert (
+            config.add_bias_linear == False
+        ), "bias in the expert layer is not supported in IntelDynamicMLP yet, please set '--disable-bias-linear' instead."
+
+        self.expert_parallel = config.expert_model_parallel_size > 1
+        assert not self.expert_parallel, "EP is not supported in IntelDynamicMLP yet."
+        self.moe_extended_tp = config.moe_extended_tp
+        assert not self.moe_extended_tp, "moe_extended_tp is not supported in IntelDynamicMLP yet."
+        assert not self.config.fp8, "FP8 is not supported in IntelDynamicMLP yet."
+
+        self.permuted_weights = config.moe_permuted_weights  # HPU default is True
+        self.fused_weights = config.moe_fused_weights  # HPU default is True
+
+        # All are GLU activations
+        if self.config.activation_func == F.silu:
+            self.activation_fn = 'silu'
+        elif self.config.activation_func == F.relu:
+            self.activation_fn = 'relu'
+        elif self.config.activation_func == F.gelu:
+            self.activation_fn = 'gelu'
+        else:
+            raise ValueError(
+                f"IntelDynamicMLP activation function supported: ['silu', 'gelu', 'relu'], got: {self.config.activation_func}"
+            )
+
+        self.tp_size = parallel_state.get_tensor_model_parallel_world_size()
+        fc1_output_size = self.config.ffn_hidden_size * self.num_local_experts
+        fc2_input_size = self.config.ffn_hidden_size * self.num_local_experts
+        fc1_output_size *= 2
+
+        fc1_output_size_per_partition = divide(fc1_output_size, self.tp_size)
+        fc2_input_size_per_partition = divide(fc2_input_size, self.tp_size)
+        fc1_output_size_per_partition_per_expert = divide(
+            fc1_output_size_per_partition, self.num_local_experts
+        )
+        fc2_input_size_per_partition_per_expert = divide(
+            fc2_input_size_per_partition, self.num_local_experts
+        )
+        expert_range = range(self.num_local_experts)
+        if self.fused_weights:  # default
+            w1_shape = (fc1_output_size_per_partition_per_expert, config.hidden_size)
+            w2_shape = (config.hidden_size, fc2_input_size_per_partition_per_expert)
+            dim1, dim2 = 0, 1
+            if not self.permuted_weights:
+                w1_shape = (w1_shape[1], w1_shape[0])
+                w2_shape = (w2_shape[1], w2_shape[0])
+                dim1, dim2 = 1, 0
+            w1 = [self.initialize_moe_weight(shape=w1_shape, dim=dim1) for _ in expert_range]
+            w2 = [self.initialize_moe_weight(shape=w2_shape, dim=dim2) for _ in expert_range]
+            self.expert_weights = (w1, w2)
+        else:
+            ffn_hidden_size_per_partition = divide(self.config.ffn_hidden_size, self.tp_size)
+            w1_shape = (ffn_hidden_size_per_partition, config.hidden_size)
+            w2_shape = (config.hidden_size, fc2_input_size_per_partition_per_expert)
+            dim1, dim2 = 0, 1
+            if not self.permuted_weights:
+                w1_shape = (w1_shape[1], w1_shape[0])
+                w2_shape = (w2_shape[1], w2_shape[0])
+                dim1, dim2 = 1, 0
+            w11 = [self.initialize_moe_weight(shape=w1_shape, dim=dim1) for _ in expert_range]
+            w12 = [self.initialize_moe_weight(shape=w1_shape, dim=dim1) for _ in expert_range]
+            w2 = [self.initialize_moe_weight(shape=w2_shape, dim=dim2) for _ in expert_range]
+            self.expert_weights = (w11, w12, w2)
+
+    def forward(self, hidden_states: torch.Tensor, probs: torch.Tensor, indices: torch.Tensor):
+        original_shape = hidden_states.shape
+        hidden_states = hidden_states.view(-1, hidden_states.size(-1))
+
+        fc2_output = torch.ops.hpu.mixture_of_experts(
+            hidden_states,
+            indices,
+            probs,
+            *self.expert_weights,
+            permuted_weights=self.permuted_weights,
+            activation=self.activation_fn,
+            experts_min=0,
+            experts_max=self.num_local_experts - 1,
+            recomp=self.config.moe_layer_recompute,
+        )
+
+        output = fc2_output.view(original_shape)
+
+        return output, None
+
+    def initialize_moe_weight(self, shape: Tuple, dim: int) -> Tuple[torch.Tensor, torch.Tensor]:
+
+        device = (
+            torch.device('cpu')
+            if self.config.use_cpu_initialization
+            else torch.cuda.current_device()
+        )
+
+        weight = Parameter(torch.empty(*shape, device=device, dtype=self.config.params_dtype))
+        if self.config.perform_initialization:
+            if self.config.use_cpu_initialization:
+                if dim == 0:
+                    cpu_shape = (shape[0] * self.tp_size, self.config.hidden_size, shape[0])
+                elif dim == 1:
+                    cpu_shape = (self.config.hidden_size, shape[1] * self.tp_size, shape[1])
+                else:
+                    raise ValueError(f"Wrong partition dimension {dim} not in (0,1)")
+
+                _initialize_affine_weight_cpu(
+                    weight,
+                    *cpu_shape,
+                    partition_dim=dim,
+                    init_method=self.config.init_method,
+                    params_dtype=self.config.params_dtype,
+                )
+                weight = weight.to(torch.cuda.current_device())
+            else:
+                _initialize_affine_weight_gpu(
+                    weight,
+                    self.config.init_method,
+                    partition_dim=dim,
+                    expert_parallel=self.expert_parallel,
+                )
+        setattr(weight, 'allreduce', not self.expert_parallel)
+
+        return weight

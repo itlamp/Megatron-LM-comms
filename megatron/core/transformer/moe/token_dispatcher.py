@@ -182,21 +182,13 @@ class MoEAllGatherTokenDispatcher(MoETokenDispatcher):
         with torch.no_grad():
             # The indices of local_indices that give its sorted order along dim 0.
             self.indices = torch.argsort(local_indices, dim=0)
-            if self.config.deterministic_mode:
-                tokens_per_expert = torch.bincount(
-                    local_indices.view(-1), minlength=self.config.num_moe_experts
-                )
-                if self.num_local_experts < self.config.num_moe_experts:
-                    tokens_per_expert = tokens_per_expert[
-                        self.local_expert_indices[0] : self.local_expert_indices[-1] + 1
-                    ]
-            else:
-                tokens_per_expert = torch.histc(
-                    local_indices,
-                    bins=self.num_local_experts,
-                    min=self.local_expert_indices[0],
-                    max=self.local_expert_indices[-1],
-                )
+            tokens_per_expert = torch.bincount(
+                local_indices.view(-1), minlength=self.config.num_moe_experts
+            )
+            if self.num_local_experts < self.config.num_moe_experts:
+                tokens_per_expert = tokens_per_expert[
+                    self.local_expert_indices[0] : self.local_expert_indices[-1] + 1
+                ]
             tokens_per_expert = tokens_per_expert.cpu().to(torch.long)
 
         # Stage2: permute the tokens locally so that they are grouped by their expert assignment
@@ -385,7 +377,7 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
             torch.Tensor: Tensor containing the number of tokens assigned to local expert.
         """
 
-        if self.fixed_expert_capacity:  # drop_and_pad or capacity_bins with max capacity
+        if self.fixed_expert_capacity:  # drop_and_pad or capacity_bins
             num_tokens_per_local_expert = torch.full(
                 (self.num_local_experts,),
                 self.capacity * self.tp_size * self.ep_size,
@@ -399,15 +391,8 @@ class MoEAlltoAllTokenDispatcher(MoETokenDispatcher):
 
         tp_rank = parallel_state.get_tensor_model_parallel_rank()
 
-        if self.config.deterministic_mode:
-            num_local_tokens_per_expert = torch.bincount(
-                indices.view(-1), minlength=self.num_experts
-            )
-        else:
-            num_local_tokens_per_expert = torch.histc(
-                indices, bins=self.num_experts, min=0, max=self.num_experts
-            )
-        # num_local_tokens_per_expert: [num_experts]
+        num_local_tokens_per_expert = torch.bincount(indices.view(-1), minlength=self.num_experts)
+
         drop_without_pad = (
             self.config.moe_expert_capacity_factor is not None and not self.fixed_expert_capacity
         )

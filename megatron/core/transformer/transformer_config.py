@@ -97,10 +97,6 @@ class TransformerConfig(ModelParallelConfig):
     """Store the input of MLP activation function in FP8 for backprop to save memory.
     The stored input is casted back to the original precision before backprop compuatation."""
 
-    num_moe_experts: int = None
-    """Number of experts to use for MoE layer. When set, it replaces MLP with MoE layer. Set to None
-    for no MoE."""
-
     rotary_interleaved: bool = False
     """True is rotate pairs of even and odd dimensions (RoFormer style), False is rotate pairs of
     first half and second half (LLaMa style). Default to False."""
@@ -271,6 +267,19 @@ class TransformerConfig(ModelParallelConfig):
     ####################
     # MoE related
     ####################
+    num_moe_experts: int = None
+    """Number of experts to use for MoE layer. When set, it replaces MLP with MoE layer. Set to None
+    for no MoE."""
+
+    moe_dynamic_hpu: bool = False
+    """Leverage Gaudi fused Dynamic MoE Kernel to accelerate dropless training."""
+
+    moe_permuted_weights: bool = False
+    """Use fused Dynamic MoE weights to match OptimumHabana/vLLM format."""
+
+    moe_fused_weights: bool = False
+    """Use fused Dynamic MoE weights to match OptimumHabana/vLLM format."""
+
     moe_router_load_balancing_type: str = "aux_loss"
     """Determines the load balancing strategy for the router. "aux_loss" corresponds to the load
     balancing loss used in GShard and SwitchTransformer, "sinkhorn" corresponds to the balancing
@@ -289,9 +298,7 @@ class TransformerConfig(ModelParallelConfig):
     moe_grouped_gemm: bool = False
     """When there are multiple experts per rank, compress multiple local (potentially small) gemms
     in a single kernel launch to improve the utilization and performance by leveraging the Grouped
-    GEMM feature introduced since CUTLASS 2.8 (https://github.com/fanshiqing/grouped_gemm).
-
-    """
+    GEMM feature introduced since CUTLASS 2.8 (https://github.com/fanshiqing/grouped_gemm)."""
 
     moe_aux_loss_coeff: float = 0  # 1e-2 would be a good start value for load balance loss.
     """Scaling coefficient for the aux loss. A starting value of 1e-2 is recommended."""
@@ -303,19 +310,17 @@ class TransformerConfig(ModelParallelConfig):
     """Add noise to the input tensor by applying jitter with a specified epsilon value."""
 
     moe_token_dropping: bool = False  # TODO: Support token dropping.
-    """This feature involves selectively dropping and padding tokens for each expert to achieve a
-    specified capacity, similar to GShard, Switch-Transformer, and DeepSpeed-MoE. Note that this is
-    currently unsupported so should remain False."""
+    """This feature involves selectively dropping and padding tokens for each expert to achieve a specified capacity, similar to GShard, Switch-Transformer, and DeepSpeed-MoE. Note that this is currently unsupported so should remain False."""
 
     moe_token_dispatcher_type: str = "allgather"
     """The type of token dispatcher to use. The default is 'allgather'.
     Options are 'allgather' and 'alltoall'."""
+
     moe_per_layer_logging: bool = False
     """Enable per-layer logging for MoE, currently supports auxiliary loss and z loss."""
 
     moe_expert_capacity_factor: float = None
-    """moe_expert_capacity_factor (float): The capacity factor for each expert, None means no token
-    will be dropped. The default is None."""
+    """moe_expert_capacity_factor (float): The capacity factor for each expert, None means no token will be dropped. The default is None."""
 
     moe_capacity_bins_num: int = 0
     """moe_capacity_bins_num (int): Number of capacity bins to use in case of moe_expert_capacity_factor = None. The default is 0."""
@@ -339,15 +344,11 @@ class TransformerConfig(ModelParallelConfig):
     """moe_configured_bins (list, optional): Explicit configuration of capacity bin edges. The default is None."""
 
     moe_pad_expert_input_to_capacity: bool = False
-    """moe_pad_expert_input_to_capacity (bool): If True, pads the input for each expert to match
-    the expert capacity length, effective only after the moe_expert_capacity_factor is set. The
-    default setting is False."""
+    """moe_pad_expert_input_to_capacity (bool): If True, pads the input for each expert to match the expert capacity length, effective only after the moe_expert_capacity_factor is set. The default setting is False."""
 
     moe_token_drop_policy: str = 'probs'
     """The policy to drop tokens. Can be either "probs" or "position". If "probs", the tokens with
-    the lowest probabilities will be dropped. If "position", tokens at the end of each batch will
-    be dropped.
-    """
+    the lowest probabilities will be dropped. If "position", tokens at the end of each batch will be dropped."""
 
     moe_layer_recompute: bool = False
     """Memory optimization: checkpointing moe_layer to save actiavtion memory."""
@@ -550,7 +551,9 @@ class TransformerConfig(ModelParallelConfig):
                     f'extended_tp_size {extended_tp_size}'
                 )
 
-        if is_real_cuda_device_available() and self.num_moe_experts and self.fp8:
+        cuda_available = is_real_cuda_device_available()
+
+        if cuda_available and self.num_moe_experts and self.fp8:
             # TE version below 1.7.0 will raise Error when handle zeros tokens for expert
             if not is_te_min_version("1.7.0.dev0"):
                 raise ValueError(
@@ -560,6 +563,23 @@ class TransformerConfig(ModelParallelConfig):
 
             if self.moe_grouped_gemm:
                 raise ValueError("Grouped GEMM of MoE not support fp8 for now.")
+
+        if self.moe_dynamic_hpu:
+            assert (
+                not cuda_available
+            ), "moe_dynamic_hpu can be used only with HPU-specific Dynamic MoE kernels."
+            error_msg = ""
+            if self.moe_capacity_bins_num != 0:
+                error_msg += f"moe_capacity_bins_num={self.moe_capacity_bins_num} -> set it to 0. "
+            if self.moe_pad_expert_input_to_capacity:
+                error_msg += f"self.moe_pad_expert_input_to_capacity={self.moe_pad_expert_input_to_capacity} -> set it to False. "
+            if self.moe_expert_capacity_factor:
+                error_msg += f"self.moe_expert_capacity_factor={self.moe_expert_capacity_factor} -> set it to None."
+
+            if error_msg:
+                raise ValueError(
+                    f"MoE implementation IntelDynamicMLP can only be used with basic dropless token disptacher config, got invalid config: {error_msg}"
+                )
 
 
 _APPLY_CAG_DTYPE_CAST_WA = False
