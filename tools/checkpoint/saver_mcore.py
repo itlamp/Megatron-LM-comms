@@ -7,7 +7,7 @@ import sys
 import torch
 
 from setter import ModelSetter
-from utils import get_mcore_transformer_block_key, print_memory_usage
+from utils import get_mcore_transformer_block_key
 from megatron.core.utils import get_te_version, is_real_cuda_device_available, is_te_min_version
 from verify_checkpoint_non_tp_consistency import verify_checkpoint
 
@@ -677,7 +677,7 @@ def save_checkpoint(queue, args):
             if margs.num_experts:
                 router = msg.pop("router weight")
             
-            if args.load_capacity_bins:
+            if hasattr(args, "load_capacity_bins") and args.load_capacity_bins:
                 bins_usage = msg.pop("bins usage")
                 total_requested_capacity = msg.pop("total requested capacity")
                 bins_usage_last = msg.pop("bins usage last")
@@ -745,7 +745,7 @@ def save_checkpoint(queue, args):
                         params_dict.update({
                             "router_weight":  router
                         })
-                    if args.load_capacity_bins:
+                    if hasattr(args, "load_capacity_bins") and args.load_capacity_bins:
                             params_dict.update({
                                 "bins_usage":  bins_usage[pp_rank][ep_rank][tp_rank],
                                 "total_requested_capacity":  total_requested_capacity[pp_rank][ep_rank][tp_rank],

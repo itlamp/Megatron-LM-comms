@@ -33,9 +33,8 @@ from transformers import (
     MixtralConfig,
     LlamaTokenizer,
     LlamaTokenizerFast,
-    PreTrainedTokenizerFast,
+    AutoTokenizer
 )
-from transformers.convert_slow_tokenizer import TikTokenConverter
 
 device = "cpu"
 
@@ -121,47 +120,13 @@ def add_checkpoint_conversion_args(parser):
 
     return parser
 
-# Sourced from
-# https://github.com/huggingface/transformers/blob/main/src/transformers/models/llama/convert_llama_weights_to_hf.py#L432
-class Llama3Converter(TikTokenConverter):
-    def __init__(
-        self, vocab_file, special_tokens=None, instruct=False, model_max_length=None, **kwargs
-    ):
-        super().__init__(vocab_file, additional_special_tokens=special_tokens, **kwargs)
-        tokenizer = self.converted()
-        chat_template = (
-            "{% set loop_messages = messages %}"
-            "{% for message in loop_messages %}"
-            "{% set content = '<|start_header_id|>' + message['role'] + '<|end_header_id|>\n\n'+ message['content'] | trim + '<|eot_id|>' %}"
-            "{% if loop.index0 == 0 %}"
-            "{% set content = bos_token + content %}"
-            "{% endif %}"
-            "{{ content }}"
-            "{% endfor %}"
-            "{{ '<|start_header_id|>assistant<|end_header_id|>\n\n' }}"
-        )
-
-        self.tokenizer = PreTrainedTokenizerFast(
-            tokenizer_object=tokenizer,
-            bos_token="<|begin_of_text|>",
-            eos_token="<|end_of_text|>" if not instruct else "<|eot_id|>",
-            chat_template=chat_template if instruct else None,
-            model_input_names=["input_ids", "attention_mask"],
-            model_max_length=model_max_length,
-        )
-
 
 def save_tokenizer(
     tokenizer_path, input_tokenizer_path, source_model_type="llama3.1", special_tokens=None, instruct=False
 ):
 
     if source_model_type in ["llama3", "llama3.1"]:
-        tokenizer = Llama3Converter(
-            input_tokenizer_path,
-            special_tokens,
-            instruct,
-            model_max_length=CONTEXT_LENGTH_FOR_VERSION[source_model_type],
-        ).tokenizer
+        tokenizer = AutoTokenizer.from_pretrained(input_tokenizer_path)
     else:
         tokenizer_class = LlamaTokenizerFast if LlamaTokenizerFast is not None else LlamaTokenizer
         if source_model_type == 'mixtral':
@@ -425,7 +390,7 @@ def convert_layers(
             params = val.to(dtype)
 
             if param_key in tensor_parallel_params:
-                dim = 1 if op_name in ["self_attention.linear_proj", "linear_fc2"] else 0
+                dim = 1 if op_name in ["self_attention.linear_proj", "linear_fc2", "mlp.linear_fc2"] else 0
                 for tp_rank in range(0, tp_size):
                     if tp_rank > 0:
                         tp_tensor = tp_state_dicts[tp_rank]["model"][key].to(dtype)

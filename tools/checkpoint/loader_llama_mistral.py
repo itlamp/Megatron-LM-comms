@@ -126,7 +126,7 @@ def convert_to_hf(model_path, input_base_path, model_size, tokenizer_path):
                 tokenizer.save_pretrained(model_path)
                 vocab_size = tokenizer.vocab_size if tokenizer_path is not None else 32000
             elif "llama3" in model_size:
-                 vocab_size = 128256
+                vocab_size = tokenizer.vocab_size if tokenizer_path is not None else 128256
         elif "mistral" in model_size:
             tokenizer = tokenizer_class.from_file(tokenizer_path)
             vocab_size = 32768
@@ -429,15 +429,9 @@ def load_checkpoint_to_model(args):
     '''Set model params.'''
 
     from pretrain_gpt import model_provider
-    if "llama" in args.model_size or "yi" in args.model_size:
-        from transformers import LlamaForCausalLM as ModelForCausalLM
-    elif "mistral" in args.model_size:
-        from transformers import MistralForCausalLM as ModelForCausalLM
-    else:
-        raise AttributeError(f"args.model_size={args.model_size} not supported")
 
     # Load Huggingface model.
-    hf_model = ModelForCausalLM.from_pretrained(args.load, torch_dtype=args.params_dtype, low_cpu_mem_usage=True, device_map=device)
+    hf_model = transformers.AutoModelForCausalLM.from_pretrained(args.load, torch_dtype=args.params_dtype, low_cpu_mem_usage=True, device_map=device)
 
     # Init Megatron model.
     model = model_provider(True, True).to(args.params_dtype).to(device)
@@ -471,7 +465,7 @@ def _load_checkpoint(queue, args):
 
     try:
         from megatron.training.arguments import parse_args, validate_args
-        from megatron.training.global_vars import set_args, set_global_variables, get_tokenizer
+        from megatron.training.global_vars import set_global_variables
         from megatron.legacy.model import module
         from megatron.core import mpu
         from megatron.core.enums import ModelType
