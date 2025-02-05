@@ -87,7 +87,7 @@ export PYTHONPATH=$MEGATRON_LM_ROOT:$PYTHONPATH
 
 # Changelog
 ## 1.20.0
-- Changed the default behavior of "accumulate_allreduce_grads_in_fp32" for the bfloat16 data type. Instead of performing gradient accumulation and all-reduce in fp32, it is sufficient to do so in bfloat16 for the current configuration. However, for configurations where GradientAccumSteps * device_reduction > 256, switching to fp32 is necessary.
+- Changed the default behavior of "accumulate_allreduce_grads_in_fp32" for the bfloat16 data type. Instead of performing gradient accumulation and all-reduce in fp32, it is sufficient to do so in bfloat16 for some configurations. However, for configurations where Gradient Accumulutation Steps * data parallel size > 256, switching to fp32 is necessary.
 - Rebased code to upstream [core_r0.9.0](https://github.com/NVIDIA/Megatron-LM/tree/core_r0.9.0) release.
 
 ## 1.19.0

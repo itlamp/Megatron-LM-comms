@@ -368,12 +368,20 @@ def validate_args(args, defaults={}):
         args.params_dtype = torch.bfloat16
         # bfloat16 requires gradient accumulation and all-reduce to
         # be done in fp32.
-        if cuda_available:
+        gradient_accumulation_steps = args.global_batch_size // args.micro_batch_size // args.data_parallel_size
+        reduction_size = gradient_accumulation_steps * args.data_parallel_size
+        is_accumulate_allreduce_grads_in_fp32_required = reduction_size > 256
+        if cuda_available or is_accumulate_allreduce_grads_in_fp32_required:
             if not args.accumulate_allreduce_grads_in_fp32:
                 args.accumulate_allreduce_grads_in_fp32 = True
                 if args.rank == 0:
                     print('accumulate and all-reduce gradients in fp32 for '
                         'bfloat16 data type.', flush=True)
+        else:
+            if args.rank == 0 and not args.accumulate_allreduce_grads_in_fp32:
+                print('accumulate and all-reduce gradients in bf16 for '
+                    'bfloat16 data type.', flush=True)
+
 
     if args.rank == 0:
         print('using {} for parameters ...'.format(args.params_dtype),

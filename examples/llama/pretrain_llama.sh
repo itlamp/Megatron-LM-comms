@@ -388,11 +388,8 @@ if [[ "${LLAMA_VER}" = "3.1" ]] && [[ "${LLAMA_MODEL_SIZE}" = "8" ]] && [[ ${DP}
     CMD="${CMD} --micro-batch-sync-interval ${TRAIN_MICRO_BATCH_SYNC_INTERVAL}"
 fi
 
-if [[ "${LLAMA_VER}" = "2" ]] && [[ "${LLAMA_MODEL_SIZE}" = "7" ]] && [[ ${DP} = 8 ]] && [[ $((NUM_NODES*DEVICES_PER_NODE)) = 8 ]]; then
-    CMD="${CMD} --accumulate-allreduce-grads-in-fp32"
-    if [[ "${FP8}" -eq 1 ]]; then
-        CMD="${CMD} --no-check-for-nan-in-loss-and-grad"
-    fi
+if [[ "${LLAMA_VER}" = "2" ]] && [[ "${LLAMA_MODEL_SIZE}" = "7" ]] && [[ ${DP} = 8 ]] && [[ $((NUM_NODES*DEVICES_PER_NODE)) = 8 ]] && [[ "${FP8}" -eq 1 ]]; then
+    CMD="${CMD} --no-check-for-nan-in-loss-and-grad"
 fi
 
 if [[ "${USE_FUSED_SDPA}" = "1" || "${USE_FUSED_SDPA_WITH_RECOMPUTE}" = "1" ]]; then
