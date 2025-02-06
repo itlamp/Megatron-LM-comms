@@ -131,7 +131,7 @@ Pipeline parallelism (PP) was not validated, therefore it may not work correctly
 # Supported Configuration
 | Validated on  | Intel Gaudi Software Version | PyTorch Version | Mode     |
 |---------------|------------------------------|-----------------|----------|
-| Gaudi 2       | 1.19.0                       | 2.5.1           | Training |
+| Gaudi 2       | 1.20.0                       | 2.6.0           | Training |
 
 ### Analysis of token distribution among experts
 Use `HL_MOE_TOKEN_DISTRIBUTION_LOGGING=1` to enable token distribution logging (by default disabled). To modify the log interval,
