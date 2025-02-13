@@ -146,6 +146,12 @@ unit_tests_to_deselect = {
         'tests/unit_tests/transformer/moe/test_token_dispatcher.py::TestAllgatherDispatcher::test_forward_backward[True-2-4]',
         'tests/unit_tests/transformer/moe/test_token_dispatcher.py::TestAllgatherDispatcher::test_extend_tp_forward_backward[True-2-4]',
     ],
+    'https://jira.habana-labs.com/browse/SW-214827': [
+        'tests/unit_tests/models/test_llava_model.py::TestLLaVAModel::test_preprocess_data'
+    ],
+    'https://jira.habana-labs.com/browse/SW-214828': [
+        'tests/unit_tests/models/test_llava_model.py::TestLLaVAModel::test_forward'
+    ],
 }
 
 unit_tests_to_deselect_eager_only = {
@@ -213,13 +219,7 @@ unit_tests_to_deselect_lazy_only = {
         'tests/unit_tests/dist_checkpointing/models/test_retro_model.py',
         'tests/unit_tests/dist_checkpointing/models/test_sequential_mlp.py',
         'tests/unit_tests/dist_checkpointing/models/test_bert_model.py',
-    ],
-    'https://jira.habana-labs.com/browse/SW-214827': [
-        'tests/unit_tests/models/test_llava_model.py::TestLLaVAModel::test_preprocess_data'
-    ],
-    'https://jira.habana-labs.com/browse/SW-214828': [
-        'tests/unit_tests/models/test_llava_model.py::TestLLaVAModel::test_forward'
-    ],
+    ]
 }
 
 

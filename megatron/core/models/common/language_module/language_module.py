@@ -1,3 +1,4 @@
+# Copyright (C) 2025 Intel Corporation
 # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 import logging
 from typing import Optional, Tuple
@@ -22,6 +23,8 @@ class LanguageModule(MegatronModule):
 
     def __init__(self, config: TransformerConfig) -> None:
         super().__init__(config=config)
+        if config.tensor_model_parallel_size == 1:
+            self.criterion = torch.nn.CrossEntropyLoss(reduction='none')
 
     def compute_language_model_loss(self, labels: Tensor, logits: Tensor) -> Tensor:
         """Computes the language model loss (Cross entropy across vocabulary)
@@ -33,15 +36,24 @@ class LanguageModule(MegatronModule):
         Returns:
             Tensor: Loss tensor of dimensions [batch size, sequence_length]
         """
-        # [b s] => [s b]
-        labels = labels.transpose(0, 1).contiguous()
-        if self.config.cross_entropy_loss_fusion:
-            loss = fused_vocab_parallel_cross_entropy(logits, labels)
+        if self.config.tensor_model_parallel_size == 1:
+            logits_in = logits.permute(1, 0, 2).contiguous()
+            # Reshape logits and labels for CrossEntropyLoss
+            # logits: [batch_size * sequence_length, vocab_size]
+            # labels: [batch_size * sequence_length]
+            loss = self.criterion(logits_in.view(-1, logits_in.size(-1)).float(), labels.view(-1))
+            # [s x b] => [b, s]
+            loss = loss.view(labels.size(0), -1)
         else:
-            loss = tensor_parallel.vocab_parallel_cross_entropy(logits, labels)
+            # [b s] => [s b]
+            labels = labels.transpose(0, 1).contiguous()
+            if self.config.cross_entropy_loss_fusion:
+                loss = fused_vocab_parallel_cross_entropy(logits, labels)
+            else:
+                loss = tensor_parallel.vocab_parallel_cross_entropy(logits, labels)
 
-        # [s b] => [b, s]
-        loss = loss.transpose(0, 1).contiguous()
+            # [s b] => [b, s]
+            loss = loss.transpose(0, 1).contiguous()
         return loss
 
     def setup_embeddings_and_output_layer(self) -> None:
