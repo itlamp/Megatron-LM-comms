@@ -65,7 +65,7 @@ if [ "$TOKENIZER_TYPE" == "GPT2BPETokenizer" ]; then
     mkdir zh_tokenized
     for i in $(seq 0 4);
     do
-      $PYTHON $MEGATRON_LM_ROOT/tools/preprocess_data.py --input zh/oscar-${i}.jsonl --output-prefix zh_tokenized/tokenized${i} --tokenizer-type GPT2BPETokenizer --vocab-file gpt2-vocab.json --merge-file gpt2-merges.txt --append-eod --workers $WORKERS 2>&1 | tee $dir/output${i].txt
+      $PYTHON $MEGATRON_LM_ROOT/tools/preprocess_data.py --input zh/oscar-${i}.jsonl --output-prefix zh_tokenized/tokenized${i} --tokenizer-type GPT2BPETokenizer --vocab-file gpt2-vocab.json --merge-file gpt2-merges.txt --append-eod --workers $WORKERS 2>&1 | tee $dir/output${i}.txt
       check_variable_in_file "$dir/output${i].txt" "$PARAM"
     done
 elif [ "$TOKENIZER_TYPE" == "GPTSentencePieceTokenizer" ]; then
@@ -74,7 +74,7 @@ elif [ "$TOKENIZER_TYPE" == "GPTSentencePieceTokenizer" ]; then
     mkdir zh_tokenized
     for i in $(seq 0 4);
     do
-      $PYTHON $MEGATRON_LM_ROOT/tools/preprocess_data.py --input zh/oscar-${i}.jsonl --output-prefix zh_tokenized/tokenized${i} --tokenizer-type GPTSentencePieceTokenizer --tokenizer-model $TOKENIZER_MODEL --append-eod --workers $WORKERS 2>&1 | tee $dir/output${i].txt
+      $PYTHON $MEGATRON_LM_ROOT/tools/preprocess_data.py --input zh/oscar-${i}.jsonl --output-prefix zh_tokenized/tokenized${i} --tokenizer-type GPTSentencePieceTokenizer --tokenizer-model $TOKENIZER_MODEL --append-eod --workers $WORKERS 2>&1 | tee $dir/output${i}.txt
       check_variable_in_file "$dir/output${i].txt" "$PARAM"
     done
 elif [ "$TOKENIZER_TYPE" == "HFTokenizer" ]; then
@@ -83,7 +83,7 @@ elif [ "$TOKENIZER_TYPE" == "HFTokenizer" ]; then
     mkdir zh_tokenized
     for i in $(seq 0 4);
     do
-      $PYTHON $MEGATRON_LM_ROOT/tools/preprocess_data.py --input zh/oscar-${i}.jsonl --output-prefix zh_tokenized/tokenized${i} --tokenizer-type HFTokenizer --tokenizer-model $TOKENIZER_MODEL --append-eod --workers $WORKERS --seq-length 1000000000000000019884624838656 2>&1 | tee $dir/output${i].txt
+      $PYTHON $MEGATRON_LM_ROOT/tools/preprocess_data.py --input zh/oscar-${i}.jsonl --output-prefix zh_tokenized/tokenized${i} --tokenizer-type HFTokenizer --tokenizer-model $TOKENIZER_MODEL --append-eod --workers $WORKERS --seq-length 1000000000000000019884624838656 2>&1 | tee $dir/output${i}.txt
       check_variable_in_file "$dir/output${i].txt" "$PARAM"
     done
 else
