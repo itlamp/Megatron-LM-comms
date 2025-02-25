@@ -52,7 +52,6 @@ common:
     LD_PRELOAD: "/lib/x86_64-linux-gnu/libtcmalloc.so.4"
     JOB_SCENARIO: pt_perf_promote_8x_g2
   preTestStages:
-      runOutsideDocker: true
     Install Python test dependencies:
       command: 'apt remove python3-mpi4py -y; __check_pytorch_dev_py_deps; __check_pytest_dev_py_deps'
     Install Python test dependencies and artifacts:
