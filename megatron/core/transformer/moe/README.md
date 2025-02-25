@@ -1,6 +1,6 @@
 # Megatron Core MoE Key Features
 
-Megatron-Core offers rich parallelism mappings, combining Expert Parallelism with tensor, data, sequence, and pipeline parallelism. This boosts Mixtral 8X7B bf16 training to achieve **438 TFLOPS** as of MCore v0.8.
+Megatron-Core offers rich parallelism mappings, combining expert parallelism with tensor, data, sequence, and pipeline parallelism. This boosts Mixtral 8X7B bf16 training to achieve **438 TFLOPS** as of MCore v0.8.
 
 
 ### Parallelism
@@ -30,10 +30,10 @@ Megatron-Core offers rich parallelism mappings, combining Expert Parallelism wit
 
 - Dropless / No token drop
 - Token drop and padding
-- Capacity bins
+- Capacity bins (no drop with optimized padding)
 
 ### Ease of use
-- Checkpoint converter for Mixtral models, see the [example](https://github.com/NVIDIA/Megatron-LM/tree/main/examples/mixtral) for details.
+- Checkpoint converter for Mixtral models, see the [example](https://github.com/HabanaAI/Megatron-LM/tree/main/examples/mixtral) for details.
 - Distributed checkpoining
 - Per-layer logging
 - Per-layer token-per-expert distribution tracking tool
@@ -43,7 +43,7 @@ Megatron-Core offers rich parallelism mappings, combining Expert Parallelism wit
 - Fused Sinkhorn Kernel
 - Context Parallel with MoE
 - FP8 training support
-- AllGather dispatcher support for capacity bins
+- TEGroupedMLP support for HPU
 
 # User Guide
 
@@ -112,13 +112,14 @@ To enable the token drop mechanism, such as GShard and SwitchTransformer, includ
 --moe-pad-expert-input-to-capacity # Optional
 ```
 
-To use a fixed set of capacity values instead of capacity factor, run:
+Instead of a fixed uniform capacity, use a discrete set of capacity values that will be asinged automatically to each expert per layer, minimizing redundant padding:
 
 ```python
 --moe-capacity-bins-num 10
+--moe-pad-expert-input-to-capacity # Required
 ```
 
-The following figure illustrates differenting dropping strategies in MCore:
+The following figure illustrates different dropping strategies in MCore:
 <!-- This image is uncommented for now as Sphinx cannot resolve this path. Sphinx imports this markdown file, and from the imported location this relative path does not exist anymore. Ideally, this markdown should not live here but rather in the `docs/` directory that Sphinx uses. -->
 <!-- ![Token Droppling Strategies](../../../../docs/source/images/moe/token_drop.png) -->
 
