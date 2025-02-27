@@ -58,6 +58,7 @@ FP8_MARGIN=${HL_FP8_MARGIN:-0}
 FP8_AMAX_COMPUTE_ALGO=${HL_FP8_AMAX_COMPUTE_ALGO:-max} # max or most_recent
 USE_TORCH_COMPILE=${HL_USE_TORCH_COMPILE:-0}
 USE_TORCH_COMPILED_AUTOGRAD=${HL_USE_TORCH_COMPILED_AUTOGRAD:-0}
+CACHE_SIZE_LIMIT=${HL_CACHE_SIZE_LIMIT:-0}
 USE_LAZY_MODE=${HL_USE_LAZY_MODE:-1}
 SKIP_TRAIN=${HL_SKIP_TRAIN:-0}
 NUM_WORKERS=${HL_NUM_WORKERS:-2}
@@ -350,6 +351,7 @@ CMD="${CMD} \
     --min-lr ${MIN_LR} \
     --use-torch-compile=${USE_TORCH_COMPILE} \
     --use-torch-compiled-autograd=${USE_TORCH_COMPILED_AUTOGRAD} \
+    --cache-size-limit=${CACHE_SIZE_LIMIT} \
     --use-fused-sdpa-with-recompute ${USE_FUSED_SDPA_WITH_RECOMPUTE} \
     --use-fused-sdpa ${USE_FUSED_SDPA} \
     --use-fused-rmsnorm ${USE_FUSED_RMSNORM} \

@@ -2106,5 +2106,9 @@ def _add_pytorch_args(parser):
                        type=lambda x: x.lower() in ['true', '1'],
                        default=False,
                        help='Enable torch compiled autograd')
+    group.add_argument('--cache-size-limit',
+                       type=int,
+                       default=0,
+                       help='Set cache_size_limit of torch._dynamo.config')
 
     return parser

@@ -1,4 +1,4 @@
-# Copyright (C) 2024 Habana Labs, Ltd. an Intel Company.
+# © 2024-2025 Intel Corporation
 # Copyright (c) 2022, NVIDIA CORPORATION. All rights reserved.
 
 """Megatron initialization."""
@@ -90,6 +90,10 @@ def initialize_megatron(
         return None
 
     args = get_args()
+
+    if args.use_torch_compile and args.cache_size_limit > 0:
+        torch._dynamo.config.cache_size_limit = args.cache_size_limit
+
     if args.lazy_mpu_init:
         # TODO is this still a necessary option?
         args.use_cpu_initialization = True
