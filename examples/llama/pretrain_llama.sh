@@ -316,6 +316,8 @@ fi
 
 if [ "$USE_LAZY_MODE" = "0" ]; then
     CMD="${CMD} -x PT_HPU_LAZY_MODE=0"
+elif [ "$USE_LAZY_MODE" = "1" ]; then
+    CMD="${CMD} -x PT_HPU_LAZY_MODE=1"
 fi
 
 CMD="${CMD} \

@@ -180,6 +180,9 @@ must be shared and accessible across all nodes and launchers when running traini
 
 ## Multi-Card Training Examples
 ### LLaMA 3.1 Recipes
+* To run in lazy mode user need to set below environment variable before running workload:
+  ```bash
+  export HL_USE_LAZY_MODE=1
 #### Sequence Length 8192
 * Run LLaMA 3.1 8B on 8 HPUs with BF16 & FP8 precision:
 
@@ -274,6 +277,9 @@ must be shared and accessible across all nodes and launchers when running traini
   $MEGATRON_LM_ROOT/examples/llama/pretrain_llama.sh
 
 ### LLaMA 2 Recipes
+* To run in lazy mode user need to set below environment variable before running workload:
+  ```bash
+  export HL_USE_LAZY_MODE=1
 * Run LLaMA 2 7B on 8 HPUs with BF16 precision:
   ```
   HL_LLAMA_VER=2 HL_NUM_NODES=1 HL_PP=2 HL_TP=2 HL_DP=2 examples/llama/pretrain_llama.sh
