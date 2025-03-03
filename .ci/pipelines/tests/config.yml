@@ -17,6 +17,15 @@ testJobConfig:
           asic:
             cards: 8
 
+  llama3_mlm_8x_compile:
+    envVars:
+      IS_K8S_CONTAINER_TESTER: 'true'
+    devices:
+      gaudi2:
+        hwType:
+          asic:
+            cards: 8
+
   llama2_mlm_8x_lazy:
       envVars:
         IS_K8S_CONTAINER_TESTER: 'true'
