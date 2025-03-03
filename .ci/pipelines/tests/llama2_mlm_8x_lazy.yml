@@ -4,6 +4,7 @@ common:
     - repository: nic_kmd
       githubOrg: habana-internal
     - repository: automation
+      githubOrg: habana-internal
     - repository: habanalabs
       githubOrg: habana-internal
     - repository: pytorch-training-tests
