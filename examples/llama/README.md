@@ -180,9 +180,6 @@ must be shared and accessible across all nodes and launchers when running traini
 
 ## Multi-Card Training Examples
 ### LLaMA 3.1 Recipes
-* To run in lazy mode user need to set below environment variable before running workload:
-  ```bash
-  export HL_USE_LAZY_MODE=1
 #### Sequence Length 8192
 * Run LLaMA 3.1 8B on 8 HPUs with BF16 & FP8 precision:
 
@@ -190,6 +187,7 @@ must be shared and accessible across all nodes and launchers when running traini
   # Retain default settings for optimal performance.
 
   # FP8 config
+  HL_USE_LAZY_MODE=1 \
   HL_FP8=1 \
   HL_TRANSFORMER_IMPL=transformer_engine \
   HL_SEQ_PARALLEL=0 \
@@ -203,6 +201,7 @@ must be shared and accessible across all nodes and launchers when running traini
   $MEGATRON_LM_ROOT/examples/llama/pretrain_llama.sh
 
   # BF16 config
+  HL_USE_LAZY_MODE=1 \
   HL_TOKENIZER_TYPE=HuggingFaceTokenizer \
   HL_CKP_ACT=2 \
   HL_LLAMA_VER=3.1 \
@@ -218,6 +217,7 @@ must be shared and accessible across all nodes and launchers when running traini
   # Retain default settings for optimal performance.
 
   # FP8 config
+  HL_USE_LAZY_MODE=1 \
   HL_FP8=1 \
   HL_TRANSFORMER_IMPL=transformer_engine \
   HL_SEQ_PARALLEL=0 \
@@ -232,6 +232,7 @@ must be shared and accessible across all nodes and launchers when running traini
   $MEGATRON_LM_ROOT/examples/llama/pretrain_llama.sh
 
   # BF16 config
+  HL_USE_LAZY_MODE=1 \
   HL_TOKENIZER_TYPE=HuggingFaceTokenizer \
   HL_CKP_ACT=2 \
   HL_NUM_NODES=8 \
@@ -248,6 +249,7 @@ must be shared and accessible across all nodes and launchers when running traini
   ```bash
   # Retain default settings for optimal performance.
 
+  HL_USE_LAZY_MODE=1 \
   HL_NUM_WORKERS=0 \
   HL_SEQ_LEN=32768 \
   HL_TOKENIZER_TYPE=HuggingFaceTokenizer \
@@ -264,6 +266,7 @@ must be shared and accessible across all nodes and launchers when running traini
   ```bash
   # Retain default settings for optimal performance.
 
+  HL_USE_LAZY_MODE=1 \
   HL_NUM_WORKERS=0 \
   HL_SEQ_LEN=32768 \
   HL_TOKENIZER_TYPE=HuggingFaceTokenizer \
@@ -277,22 +280,19 @@ must be shared and accessible across all nodes and launchers when running traini
   $MEGATRON_LM_ROOT/examples/llama/pretrain_llama.sh
 
 ### LLaMA 2 Recipes
-* To run in lazy mode user need to set below environment variable before running workload:
-  ```bash
-  export HL_USE_LAZY_MODE=1
 * Run LLaMA 2 7B on 8 HPUs with BF16 precision:
   ```
-  HL_LLAMA_VER=2 HL_NUM_NODES=1 HL_PP=2 HL_TP=2 HL_DP=2 examples/llama/pretrain_llama.sh
+  HL_USE_LAZY_MODE=1 HL_LLAMA_VER=2 HL_NUM_NODES=1 HL_PP=2 HL_TP=2 HL_DP=2 examples/llama/pretrain_llama.sh
   ```
 
 * Run LLaMA 2 7B on 64 HPUs with BF16 precision:
   ```
-  HL_LLAMA_VER=2 HL_HOSTSFILE=examples/hostsfile HL_NUM_NODES=8 HL_PP=2 HL_TP=2 HL_DP=16 examples/llama/pretrain_llama.sh
+  HL_USE_LAZY_MODE=1 HL_LLAMA_VER=2 HL_HOSTSFILE=examples/hostsfile HL_NUM_NODES=8 HL_PP=2 HL_TP=2 HL_DP=16 examples/llama/pretrain_llama.sh
   ```
 
 * Run LLaMA 2 70B on 32 HPUs with BF16 precision:
   ```
-  HL_LLAMA_VER=2 HL_HOSTSFILE=examples/hostsfile HL_LLAMA_MODEL_SIZE=70 HL_NUM_NODES=4 HL_PP=4 HL_TP=8 HL_DP=1 examples/llama/pretrain_llama.sh
+  HL_USE_LAZY_MODE=1 HL_LLAMA_VER=2 HL_HOSTSFILE=examples/hostsfile HL_LLAMA_MODEL_SIZE=70 HL_NUM_NODES=4 HL_PP=4 HL_TP=8 HL_DP=1 examples/llama/pretrain_llama.sh
   ```
 
 
