@@ -18,6 +18,7 @@ DP=${HL_DP:-2}
 TP=${HL_TP:-2}
 PP=${HL_PP:-2}
 CP=${HL_CP:-1}
+DTYPE=${HL_DTYPE: bf16}
 MICRO_BATCH_SIZE=${HL_MICRO_BATCH:-1} # batch_size
 EXIT_INTERVAL=${HL_EXIT_INTERVAL:-0}
 OUTPUT_DIR=${HL_RESULTS_DIR:-}
@@ -409,7 +410,6 @@ CMD="${CMD} \
     --no-gradient-accumulation-fusion \
     --no-masked-softmax-fusion \
     --use-mcore-models \
-    --bf16 \
     --exit-interval ${EXIT_INTERVAL} \
     --tensorboard-dir ${TENSORBOARD_DIR} \
     --log-validation-ppl-to-tensorboard \
@@ -427,6 +427,9 @@ if [[ "${SEQ_PARALLEL}" -eq 1 ]]; then
     CMD="${CMD} --sequence-parallel"
 fi
 
+if [[ "${DTYPE}" = "bf16" ]]; then
+    CMD="${CMD} --bf16"
+fi
 
 # Enable device sync at every micro batch execution level only for LLaMa 3.1 8B scenario
 if [[ "${LLAMA_VER}" = "3.1" ]] && [[ "${LLAMA_MODEL_SIZE}" = "8" ]] && [[ ${DP} = 8 ]] && [[ $((NUM_NODES*DEVICES_PER_NODE)) = 8 ]]; then
