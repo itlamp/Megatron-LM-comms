@@ -2,3 +2,4 @@ regex
 sentencepiece
 tensorboard
 transformers
+wandb
