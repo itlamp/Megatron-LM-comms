@@ -18,7 +18,6 @@ DP=${HL_DP:-2}
 TP=${HL_TP:-2}
 PP=${HL_PP:-2}
 CP=${HL_CP:-1}
-DTYPE=${HL_DTYPE: bf16}
 MICRO_BATCH_SIZE=${HL_MICRO_BATCH:-1} # batch_size
 EXIT_INTERVAL=${HL_EXIT_INTERVAL:-0}
 OUTPUT_DIR=${HL_RESULTS_DIR:-}
@@ -421,14 +420,11 @@ CMD="${CMD} \
     --data-path ${DATA_PATH} \
     --num-workers ${NUM_WORKERS} \
     --asynch_p ${ASYNCH} \
+    --bf16
     "
 
 if [[ "${SEQ_PARALLEL}" -eq 1 ]]; then
     CMD="${CMD} --sequence-parallel"
-fi
-
-if [[ "${DTYPE}" = "bf16" ]]; then
-    CMD="${CMD} --bf16"
 fi
 
 # Enable device sync at every micro batch execution level only for LLaMa 3.1 8B scenario
