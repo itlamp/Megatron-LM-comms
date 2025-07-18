@@ -76,6 +76,7 @@ from .utils import (
     report_memory,
     unwrap_model,
     append_to_progress_log,
+    is_rank0,
     update_use_dist_ckpt,
 )
 from .global_vars import (
@@ -1633,7 +1634,7 @@ def evaluate(forward_step_func,
                     return None, None, True
 
         collected_non_loss_data = None
-        if process_non_loss_data_func is not None and is_last_rank():
+        if process_non_loss_data_func is not None and is_rank0():
             collected_non_loss_data = forward_backward_func(
                 forward_step_func=forward_step_func,
                 data_iterator=data_iterator,
@@ -1699,7 +1700,7 @@ def evaluate_and_print_results(prefix, forward_step_func,
                                   ppl, args.consumed_train_samples)
                 writer.add_scalar('{} validation ppl vs tokens'.format(key), ppl,
                                   args.consumed_train_samples * args.seq_length)
-            if wandb_writer and is_last_rank():
+            if wandb_writer and is_rank0():
                 try:
                     wandb_writer.log({
                         '{} validation'.format(key): total_loss_dict[key].item()},
@@ -1707,7 +1708,7 @@ def evaluate_and_print_results(prefix, forward_step_func,
                 except:
                     pass
                 
-    if process_non_loss_data_func is not None and writer and is_last_rank():
+    if process_non_loss_data_func is not None and writer and is_rank0():
         process_non_loss_data_func(collected_non_loss_data, iteration, writer)
 
     length = len(string) + 1
