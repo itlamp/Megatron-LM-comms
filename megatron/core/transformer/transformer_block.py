@@ -20,7 +20,8 @@ from megatron.core.transformer.transformer_config import TransformerConfig
 from megatron.core.transformer.transformer_layer import BaseTransformerLayer
 from megatron.core.transformer.utils import sharded_state_dict_default
 from megatron.core.utils import is_real_cuda_device_available, make_viewless_tensor
-
+from megatron.core.utils import call_mark_step
+from megatron.core.tensor_parallel.mappings import _reduce
 try:
     from megatron.core.extensions.intel_transformer_engine import IntelTEDelayedScaling
 except:
@@ -506,12 +507,12 @@ class TransformerBlock(MegatronModule):
                     packed_seq_params=packed_seq_params,
                 )
             else:
-                hidden_states = copy_to_tensor_model_parallel_region(hidden_states)
+                hidden_states, residual = _CopyToTensorParallelRegionPartial.apply(hidden_states, self.config.asynch_p)
                 for l_no, layer in enumerate(self.layers):
                     with self.offload_context:
                         layer.use_cudagraph = True
                         if (len(self.cuda_graphs) == 0) or (not self.training):
-                            hidden_states, context = layer(
+                            hidden_states, residual = layer(
                                 hidden_states=hidden_states,
                                 attention_mask=attention_mask,
                                 context=context,
@@ -519,6 +520,7 @@ class TransformerBlock(MegatronModule):
                                 rotary_pos_emb=rotary_pos_emb,
                                 inference_params=inference_params,
                                 packed_seq_params=packed_seq_params,
+                                residual=residual
                             )
                         else:
                             # CUDA graph replay for layer `l_no` and microbatch
@@ -607,3 +609,19 @@ class TransformerBlock(MegatronModule):
                 )
 
         return sharded_state_dict
+
+class _CopyToTensorParallelRegionPartial(torch.autograd.Function):
+
+    @staticmethod
+    def forward(ctx, hidden_states, drop_p):
+        ctx.drop_p = drop_p
+        return hidden_states, hidden_states
+
+    @staticmethod
+    def backward(ctx, g_hidden, g_residual):
+        _, _, hidden = g_hidden.shape
+        drop_p = ctx.drop_p
+        g_hidden[:,:,round(hidden * drop_p):] = g_hidden[:,:,round(hidden * drop_p):] + g_residual[:,:,round(hidden * drop_p):]
+        _reduce(g_hidden)
+        g_hidden[:,:,:round(hidden * drop_p)] = g_hidden[:,:,:round(hidden * drop_p)] + g_residual[:,:,:round(hidden * drop_p)]
+        return g_hidden, None

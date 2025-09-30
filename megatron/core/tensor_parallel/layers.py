@@ -22,6 +22,7 @@ from megatron.core.parallel_state import (
     get_tensor_model_parallel_rank,
     get_tensor_model_parallel_world_size,
 )
+from megatron.core.utils import call_mark_step
 from megatron.core.transformer.transformer_config import apply_dtype_cast_wa
 
 from ..dist_checkpointing.mapping import ShardedStateDict
@@ -39,11 +40,55 @@ from .mappings import (
 from .random import get_cuda_rng_tracker, get_expert_parallel_rng_tracker_name
 from .utils import VocabUtility, divide
 
-_grad_accum_fusion_available = True
-try:
-    import fused_weight_gradient_mlp_cuda
-except ImportError:
-    _grad_accum_fusion_available = False
+#TODO this might help!!!
+# EMPTY = torch.empty((2048,24,2048), device='cuda', dtype=torch.bfloat16)
+
+class RowParallelLinearOutputBuffer:
+    """Preallocated output buffer for RowParallelLinear split matmul operations.
+    
+    This class preallocates the output tensor and its slices to avoid runtime
+    tensor allocation and slicing operations.
+    """
+    
+    def __init__(self, max_seq_len, batch_size, hidden_size, split_point, device, dtype):
+        """Initialize the output buffer.
+        
+        Args:
+            max_seq_len: Maximum sequence length
+            batch_size: Batch size
+            hidden_size: Hidden dimension size
+            split_point: Split point for split_matmul
+            device: Device to allocate tensors on
+            dtype: Data type for tensors
+        """
+        self.max_seq_len = max_seq_len
+        self.batch_size = batch_size
+        self.hidden_size = hidden_size
+        self.split_point = split_point
+        self.device = device
+        self.dtype = dtype
+        
+        # Preallocate the full output tensor
+        self.output = torch.empty(
+            (max_seq_len, batch_size, hidden_size),
+            dtype=dtype,
+            device=device
+        )
+        
+        # Create views for the split regions
+        self.output_main = self.output[:, :, :split_point]  # output[:,:,:split_matmul]
+        self.output_split = self.output[:, :, split_point:]  # output[:,:,split_matmul:]
+    
+    def get_output_tensor(self):
+        """Get appropriately sized output tensor for current input dimensions."""
+        return self.output
+    
+    def get_output_slices(self):
+        """Get appropriately sized output slice views for current input dimensions."""
+        return (
+            self.output_main,
+            self.output_split
+        )
 
 _MODEL_PARALLEL_ATTRIBUTE_DEFAULTS = {
     'tensor_model_parallel': False,
@@ -390,6 +435,10 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
         sequence_parallel,
         grad_output_buffer,
         wgrad_deferral_limit,
+        split_matmul,
+        output_buffer=None,
+        weight_main_view=None,
+        weight_split_view=None,
     ):
         ctx.save_for_backward(input, weight)
         ctx.use_bias = bias is not None
@@ -398,6 +447,7 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
         ctx.sequence_parallel = sequence_parallel
         ctx.wgrad_deferral_limit = wgrad_deferral_limit
         ctx.grad_output_buffer = grad_output_buffer
+        ctx.split_matmul = split_matmul
 
         if sequence_parallel:
             world_size = get_tensor_model_parallel_world_size()
@@ -414,7 +464,36 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
         else:
             total_input = input
 
-        output = torch.matmul(total_input, weight.t())
+        if split_matmul == 0:
+            output = torch.matmul(total_input, weight.t())
+            # call_mark_step()
+
+        else:
+            if output_buffer is None:
+                a, _ = weight.shape
+                c, d, _ = total_input.shape
+                output = torch.empty((c,d, a), dtype=weight.dtype, device=weight.device)
+                output_main = output[:,:,:split_matmul]
+                output_split = output[:,:,split_matmul:]
+            else:
+                output = output_buffer.get_output_tensor()
+                output_main, output_split = output_buffer.get_output_slices()
+
+            if split_matmul > 0:
+                                    
+                # Use precomputed weight views if available
+                if weight_main_view is not None and weight_split_view is not None:
+                    torch.matmul(total_input, weight_split_view, out=output_split)
+                    b = torch.matmul(total_input, weight_main_view)
+                else:
+                    torch.matmul(total_input, weight[split_matmul:,:].t(), out=output_split)
+                    b = torch.matmul(total_input, weight[:split_matmul,:].t())
+                
+                torch.distributed.all_reduce(b, group=get_tensor_model_parallel_group())
+                output_main.copy_(b)
+            elif split_matmul == -1:
+                output = torch.matmul(total_input, weight.t())
+                torch.distributed.all_reduce(output, group=get_tensor_model_parallel_group())
         if bias is not None:
             output = output + bias
         return output
@@ -458,6 +537,14 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
             grad_output = grad_output.to(weight.dtype)
 
         grad_input = grad_output.matmul(weight)
+        if ctx.allreduce_dgrad:
+        #     # Asynchronous all-reduce
+        #     # handle = torch.distributed.all_reduce(
+        #     #     grad_input, group=get_tensor_model_parallel_group(), async_op=True
+        #     # )
+            call_mark_step()
+            # Here we rely on CUDA_DEVICE_MAX_CONNECTIONS=1 to ensure that the
+            # all-reduce is scheduled before the weight gradient computation
 
         if ctx.sequence_parallel and wgrad_compute:
             handle.wait()
@@ -467,13 +554,13 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
                 grad_output, total_input
             )
 
-        if ctx.allreduce_dgrad:
-            # Asynchronous all-reduce
-            handle = torch.distributed.all_reduce(
-                grad_input, group=get_tensor_model_parallel_group(), async_op=True
-            )
-            # Here we rely on CUDA_DEVICE_MAX_CONNECTIONS=1 to ensure that the
-            # all-reduce is scheduled before the weight gradient computation
+        # if ctx.allreduce_dgrad:
+        #     # Asynchronous all-reduce
+        #     handle = torch.distributed.all_reduce(
+        #         grad_input, group=get_tensor_model_parallel_group(), async_op=True
+        #     )
+        #     # Here we rely on CUDA_DEVICE_MAX_CONNECTIONS=1 to ensure that the
+        #     # all-reduce is scheduled before the weight gradient computation
 
         if ctx.sequence_parallel:
             assert not ctx.allreduce_dgrad
@@ -531,12 +618,12 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
             handle.wait()
             # Need to return None's as gradient has to flow for all the input arguments
             # provided during forward
-            return sub_grad_input, grad_weight, grad_bias, None, None, None, None, None
+            return sub_grad_input, grad_weight, grad_bias, None, None, None, None, None, None, None, None, None
 
-        if ctx.allreduce_dgrad:
-            handle.wait()
+        # if ctx.allreduce_dgrad:
+        #     handle.wait()
 
-        return grad_input, grad_weight, grad_bias, None, None, None, None, None
+        return grad_input, grad_weight, grad_bias, None, None, None, None, None, None, None, None, None
 
 
 def linear_with_grad_accumulation_and_async_allreduce(
@@ -544,11 +631,15 @@ def linear_with_grad_accumulation_and_async_allreduce(
     weight: torch.Tensor,
     bias: Optional[torch.Tensor],
     gradient_accumulation_fusion: bool,
-    sequence_parallel: bool,
     allreduce_dgrad: bool,
-    async_grad_allreduce: Optional[bool] = None,
+    sequence_parallel: bool,
     grad_output_buffer: Optional[List[torch.Tensor]] = None,
     wgrad_deferral_limit: Optional[int] = 0,
+    async_grad_allreduce: Optional[bool] = None,
+    split_matmul=-1,
+    output_buffer: Optional['RowParallelLinearOutputBuffer'] = None,
+    weight_main_view: Optional[torch.Tensor] = None,
+    weight_split_view: Optional[torch.Tensor] = None,
 ) -> torch.Tensor:
     """Linear layer execution with asynchronous communication and
     gradient accumulation fusion in backprop.
@@ -630,6 +721,10 @@ def linear_with_grad_accumulation_and_async_allreduce(
         sequence_parallel,
         grad_output_buffer,
         wgrad_deferral_limit,
+        split_matmul,
+        output_buffer,
+        weight_main_view,
+        weight_split_view,
     ]
 
     if not linear_with_grad_accumulation_and_async_allreduce.warned:
@@ -927,7 +1022,8 @@ class ColumnParallelLinear(torch.nn.Module):
             weight=weight,
             bias=bias,
             gradient_accumulation_fusion=self.gradient_accumulation_fusion,
-            sequence_parallel=sequence_parallel,
+            allreduce_dgrad=allreduce_dgrad,
+            sequence_parallel=False if self.explicit_expert_comm else self.sequence_parallel,
             grad_output_buffer=(
                 self.grad_output_buffer if self.config.defer_embedding_wgrad_compute else None
             ),
@@ -936,7 +1032,10 @@ class ColumnParallelLinear(torch.nn.Module):
                 if self.config.defer_embedding_wgrad_compute
                 else None
             ),
-            allreduce_dgrad=allreduce_dgrad,
+            split_matmul=0,
+            output_buffer=None,
+            weight_main_view=None,
+            weight_split_view=None,
         )
 
         # linear_with_grad_accumulation_and_async_allreduce, will assign global buffer
@@ -1096,9 +1195,7 @@ class RowParallelLinear(torch.nn.Module):
         hidden, _ = self.weight.shape
         p = config.asynch_p
         tp_size = get_tensor_model_parallel_world_size()
-        if p != 1:
-            hidden = int(hidden*p)
-            self.weight.data[hidden:,:]=self.weight.data[hidden:,:]*(tp_size**(1/2))
+        keep_point = int(hidden*p)
 
         if bias:
             if config.use_cpu_initialization:
@@ -1122,13 +1219,26 @@ class RowParallelLinear(torch.nn.Module):
             self.register_parameter('bias', None)
 
         self._forward_impl = linear_with_grad_accumulation_and_async_allreduce
-
+        
+        # Pre-initialize weight views for common split points
+        self._precompute_common_weight_views(keep_point)
+        self.output_buffer = RowParallelLinearOutputBuffer(4096, 8, hidden, keep_point, self.weight.device, self.weight.dtype)
         # Hook adding a default empty _extra_state for state dict
         self._register_load_state_dict_pre_hook(
             lambda state_dict, prefix, *args, **kwargs: state_dict.setdefault(
                 f'{prefix}_extra_state'
             )
         )
+        
+    def _precompute_common_weight_views(self, split_point):
+        """Pre-compute weight views for common split points to avoid runtime computation."""
+        if self.weight is None:
+            return
+        
+        self.weight_views = {
+            'main': self.weight[:split_point, :].t(),
+            'split': self.weight[split_point:, :].t()
+        }
 
     #TODO flag this option in!
     def forward(self, input_, keep_p=1):
@@ -1160,17 +1270,36 @@ class RowParallelLinear(torch.nn.Module):
         else:
             self._forward_impl = linear_with_grad_accumulation_and_async_allreduce
 
-        allreduce_dgrad = False
-
-        output_parallel = self._forward_impl(
-            input=input_parallel,
-            weight=self.weight,
-            bias=None,
-            gradient_accumulation_fusion=self.gradient_accumulation_fusion,
-            sequence_parallel=False,
-            grad_output_buffer=None,
-            allreduce_dgrad=allreduce_dgrad,
-        )
+        allreduce_dgrad = True
+        hidden_size, _ = self.weight.shape
+        if keep_p == 1:
+            output_parallel = self._forward_impl(
+                input=input_parallel,
+                weight=self.weight,
+                bias=None,
+                gradient_accumulation_fusion=self.gradient_accumulation_fusion,
+                sequence_parallel=False,
+                grad_output_buffer=None,
+                allreduce_dgrad=allreduce_dgrad,
+                split_matmul= -1
+            )
+        else:
+            split_point = round(keep_p*hidden_size)
+            # Get or create buffers for this split point
+            seq_len, batch_size = input_parallel.shape[0], input_parallel.shape[1]
+            output_parallel = self._forward_impl(
+                input=input_parallel,
+                weight=self.weight,
+                bias=None,
+                gradient_accumulation_fusion=self.gradient_accumulation_fusion,
+                sequence_parallel=False,
+                grad_output_buffer=None,
+                allreduce_dgrad=allreduce_dgrad,
+                split_matmul=split_point,
+                output_buffer=self.output_buffer,
+                weight_main_view=self.weight_views['main'],
+                weight_split_view=self.weight_views['split'],
+            )
         # Without set_buffer since sequence_parallel=False
 
         # All-reduce across all the partitions.
@@ -1180,9 +1309,12 @@ class RowParallelLinear(torch.nn.Module):
         elif self.sequence_parallel:
             output_ = reduce_scatter_to_sequence_parallel_region(output_parallel)
         else:
-            #TODO flag this option in!
-            # output_ = reduce_from_tensor_model_parallel_region(output_parallel)
-            output_ = partial_reduce_from_tensor_model_parallel_region(output_parallel, keep_p)
+            output_ = output_parallel
+        # else:
+        #     #TODO flag this option in!
+        #     # output_ = reduce_from_tensor_model_parallel_region(output_parallel)
+        #     output_ = partial_reduce_from_tensor_model_parallel_region(output_parallel, keep_p)
+            
         if not self.skip_bias_add:
             output = (output_ + self.bias) if self.bias is not None else output_
             output_bias = None

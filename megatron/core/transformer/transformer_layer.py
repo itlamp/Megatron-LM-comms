@@ -15,8 +15,8 @@ from megatron.core.transformer.identity_op import IdentityFuncOp, IdentityOp
 from megatron.core.transformer.module import MegatronModule
 from megatron.core.transformer.spec_utils import ModuleSpec, build_module
 from megatron.core.transformer.transformer_config import TransformerConfig
-from megatron.core.utils import make_viewless_tensor
-
+from megatron.core.utils import make_viewless_tensor, call_mark_step
+from megatron.core.tensor_parallel.mappings import _reduce
 
 @dataclass
 class TransformerLayerSubmodules:
@@ -166,6 +166,7 @@ class TransformerLayer(MegatronModule, BaseTransformerLayer):
 
         self.residlayer_1 = ResidCloneGrad()
         self.residlayer_2 = ResidCloneGrad()
+        self.asynch_p = config.asynch_p
 
     def _get_layer_offset(self):
         return get_transformer_layer_offset(self.config)
@@ -179,6 +180,7 @@ class TransformerLayer(MegatronModule, BaseTransformerLayer):
         rotary_pos_emb=None,
         inference_params=None,
         packed_seq_params=None,
+        residual=None,
     ):
         """
         Perform a forward pass through the transformer layer.
@@ -203,90 +205,113 @@ class TransformerLayer(MegatronModule, BaseTransformerLayer):
                 otherwise None.
         """
 
-        # Residual connection.
-        residual = hidden_states
+        # inference_context = deprecate_inference_params(inference_context, inference_params)
 
-        # Optional Input Layer norm
-        input_layernorm_output = (
-            self.input_layernorm(hidden_states) if self.use_pre_norm else hidden_states
-        )
+        # # Residual connection.
+        # # if residual == None:
+        # #     residual = hidden_states
+
+        # # Optional Input Layer norm
+        # if self.recompute_input_layernorm:
+        #     self.input_layernorm_checkpoint = tensor_parallel.CheckpointWithoutOutput()
+        #     input_layernorm_output = self.input_layernorm_checkpoint.checkpoint(
+        #         self.input_layernorm, hidden_states
+        #     )
+        # else:
+        # breakpoint()
+        input_layernorm_output = self.input_layernorm(hidden_states) if self.use_pre_norm else hidden_states
 
         # Self attention.
-        attention_output_with_bias = self.self_attention(
+        attention_output, bias = self.self_attention(
             input_layernorm_output,
             attention_mask=attention_mask,
-            inference_params=inference_params,
+            # inference_params=inference_params,
             rotary_pos_emb=rotary_pos_emb,
             packed_seq_params=packed_seq_params,
+            # sequence_len_offset=sequence_len_offset,
         )
+        # assert bias is None "fast implementation doesn't support bias"
 
-        residual = self.residlayer_1.apply(residual)
+        hidden_states, residual = ResidReduceGrad.apply(attention_output, residual, self.asynch_p)
 
-        if self.use_pre_norm:
-            # TODO: could we move `bias_dropout_add_exec_handler` itself
-            # inside the module provided in the `bias_dropout_add_spec` module?
-            with self.bias_dropout_add_exec_handler():
-                # hidden = x + attention(norm(x))
-                hidden_states = self.self_attn_bda(self.training, self.config.bias_dropout_fusion)(
-                    attention_output_with_bias, residual, self.hidden_dropout
-                )
-        else:
-            with self.bias_dropout_add_exec_handler():
-                # hidden = x + norm(attention(x))
-                hidden_states = self.self_attn_bda(self.training)(
-                    attention_output_with_bias, residual, self.input_layernorm, self.hidden_dropout
-                )
-
-        # Residual connection.
-        residual = hidden_states
-
-        # Optional Layer norm after self-attention
-        pre_cross_attn_layernorm_output = self.pre_cross_attn_layernorm(hidden_states)
-
-        # Cross attention.
-        attention_output_with_bias = self.cross_attention(
-            pre_cross_attn_layernorm_output,
-            attention_mask=context_mask,
-            key_value_states=context,
-            inference_params=inference_params,
-        )
-
-        if isinstance(attention_output_with_bias, dict) and "context" in attention_output_with_bias:
-            context = attention_output_with_bias["context"]
+        # if self.recompute_input_layernorm:
+        #     # discard the output of the input layernorm and register the recompute
+        #     # as a gradient hook of attention_output_with_bias[0]
+        #     self.input_layernorm_checkpoint.discard_output_and_register_recompute(
+        #         attention_output
+        #     )
 
         # TODO: could we move `bias_dropout_add_exec_handler` itself
         # inside the module provided in the `bias_dropout_add_spec` module?
-        with self.bias_dropout_add_exec_handler():
-            hidden_states = self.cross_attn_bda(self.training, self.config.bias_dropout_fusion)(
-                attention_output_with_bias, residual, self.hidden_dropout
-            )
+        # with self.bias_dropout_add_exec_handler():
+        #     hidden_states = self.self_attn_bda(self.training, self.config.bias_dropout_fusion)(
+        #         (attention_output, None), residual, self.hidden_dropout
+        #     )
 
-        # Residual connection.
-        residual = hidden_states
+        # # Residual connection.
+        # residual = hidden_states
+
+        # # Optional Layer norm after self-attention
+        # pre_cross_attn_layernorm_output = self.pre_cross_attn_layernorm(attention_output)
+
+        # # Cross attention.
+        # attention_output_with_bias = self.cross_attention(
+        #     pre_cross_attn_layernorm_output,
+        #     attention_mask=context_mask,
+        #     key_value_states=context,
+        #     inference_context=inference_context,
+        # )
+
+        # if isinstance(attention_output_with_bias, dict) and "context" in attention_output_with_bias:
+        #     context = attention_output_with_bias["context"]
+
+        # # TODO: could we move `bias_dropout_add_exec_handler` itself
+        # # inside the module provided in the `bias_dropout_add_spec` module?
+        # with self.bias_dropout_add_exec_handler():
+        #     hidden_states = self.cross_attn_bda(self.training, self.config.bias_dropout_fusion)(
+        #         attention_output_with_bias, residual, self.hidden_dropout
+        #     )
+
+        # # Residual connection.
+        # residual = hidden_states
 
         # Optional Layer norm post the cross-attention.
-        pre_mlp_layernorm_output = (
-            self.pre_mlp_layernorm(hidden_states) if self.use_pre_norm else hidden_states
-        )
+        # if self.recompute_pre_mlp_layernorm:
+        #     self.pre_mlp_norm_checkpoint = tensor_parallel.CheckpointWithoutOutput()
+        #     pre_mlp_layernorm_output = self.pre_mlp_norm_checkpoint.checkpoint(
+        #         self.pre_mlp_layernorm, hidden_states
+        #     )
+        # else:
+        pre_mlp_layernorm_output = self.pre_mlp_layernorm(hidden_states) if self.use_pre_norm else hidden_states
 
-        # MLP.
-        mlp_output_with_bias = self.mlp(pre_mlp_layernorm_output)
-        residual = self.residlayer_2.apply(residual)
 
-        if self.use_pre_norm:
-            # TODO: could we move `bias_dropout_add_exec_handler` itself
-            # inside the module provided in the `bias_dropout_add_spec` module?
-            with self.bias_dropout_add_exec_handler():
-                # hidden = x + mlp(norm(x))
-                hidden_states = self.mlp_bda(self.training, self.config.bias_dropout_fusion)(
-                    mlp_output_with_bias, residual, self.hidden_dropout
-                )
-        else:
-            with self.bias_dropout_add_exec_handler():
-                # hidden = x + norm(mlp(x))
-                hidden_states = self.mlp_bda(self.training)(
-                    mlp_output_with_bias, residual, self.pre_mlp_layernorm, self.hidden_dropout
-                )
+        # # MLP.
+        # if self.recompute_mlp:
+        #     mlp_output_with_bias = tensor_parallel.checkpoint(
+        #         self.mlp, False, pre_mlp_layernorm_output
+        #     )
+        # else:
+        mlp_output, bias = self.mlp(pre_mlp_layernorm_output)
+
+        # assert bias is None "fast implementation doesn't support bias"
+
+        output, residual = ResidReduceGrad.apply(mlp_output, residual, self.asynch_p)
+
+
+        # output, residual = ResidCloneGrad.apply(output, residual)
+        # if self.recompute_pre_mlp_layernorm:
+        #     # discard the output of the pre-mlp layernorm and register the recompute
+        #     # as a gradient hook of mlp_output_with_bias[0]
+        #     self.pre_mlp_norm_checkpoint.discard_output_and_register_recompute(
+        #         mlp_output
+        #     )
+
+        # # TODO: could we move `bias_dropout_add_exec_handler` itself
+        # # inside the module provided in the `bias_dropout_add_spec` module?
+        # with self.bias_dropout_add_exec_handler():
+        #     hidden_states = self.mlp_bda(self.training, self.config.bias_dropout_fusion)(
+        #         (mlp_output, None), residual, self.hidden_dropout
+        #     )
 
         # Jit compiled function creates 'view' tensor. This tensor
         # potentially gets saved in the MPU checkpoint function context,
@@ -294,11 +319,15 @@ class TransformerLayer(MegatronModule, BaseTransformerLayer):
         # won't result in memory savings (like the data loader, or
         # p2p_communication), it serves to document the origin of this
         # 'view' tensor.
-        output = make_viewless_tensor(
-            inp=hidden_states, requires_grad=hidden_states.requires_grad, keep_graph=True
-        )
+        # output = make_viewless_tensor(
+        #     inp=mlp_output, requires_grad=mlp_output.requires_grad, keep_graph=True
+        # )
 
-        return output, context
+        # CUDA graph requires returned values to be Tensors
+        # if self.config.external_cuda_graph and self.training:
+        #     return output
+        
+        return output, residual
 
     def sharded_state_dict(
         self, prefix: str = '', sharded_offsets: tuple = (), metadata: Optional[dict] = None
@@ -396,14 +425,48 @@ def get_transformer_layer_offset(config: TransformerConfig):
 
     return offset
 
-class ResidCloneGrad(torch.autograd.Function):
+class ResidReduceGrad(torch.autograd.Function):
     """DropComm layer applies masking to simulate drop of communication between TP ranks (backward).
     """
 
     @staticmethod
-    def forward(ctx, residual):
-        return residual
-    
+    def forward(ctx, hidden, residual ,drop_p):
+        ctx.drop_p = drop_p
+        added = hidden + residual
+        return added, added.detach()
+
     @staticmethod
-    def backward(ctx, g_residual):
-       return g_residual.clone()
+    def backward(ctx, g_output, g_residual):
+        # breakpoint()
+        _, _, hidden = g_output.shape
+        drop_p = ctx.drop_p
+        if drop_p == 0.0:
+            call_mark_step()
+            g_output = g_output + g_residual
+        elif drop_p != 1:
+            a = g_output[:,:,:round(hidden * drop_p)].contiguous()
+            b = _reduce(a)
+            if drop_p > 1/2:
+                g_output[:,:,round(hidden * drop_p):] = g_output[:,:,round(hidden * drop_p):] + g_residual[:,:,round(hidden * drop_p):]
+                g_output[:,:,:round(hidden * drop_p)] = b + g_residual[:,:,:round(hidden * drop_p)]
+            else:
+                g_output[:,:,:round(hidden * drop_p)] = b + g_residual[:,:,:round(hidden * drop_p)]
+                g_output[:,:,round(hidden * drop_p):] = g_output[:,:,round(hidden * drop_p):] + g_residual[:,:,round(hidden * drop_p):]
+
+            # g_output[:,:,:round(hidden * drop_p)].copy_(b)#.clone()#.to(torch.float32) #if drop_p != 1 else a    
+
+        elif drop_p == 1:
+            g_output = _reduce(g_output)
+            g_output = g_output + g_residual
+        return g_output, g_output.detach(), None#.to(torch.float32)).to(torch.bfloat16), None
+
+class ResidCloneGrad(torch.autograd.Function):
+
+    @staticmethod
+    def forward(ctx, output, residual):
+        return output, residual
+
+    @staticmethod
+    def backward(ctx, g_output, g_residual):
+        # breakpoint()
+        return g_residual, g_output

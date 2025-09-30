@@ -241,43 +241,50 @@ class _PartialReduceFromModelParallelRegion(torch.autograd.Function):
     """All-reduce the input from the model parallel region."""
 
     @staticmethod
-    def symbolic(graph, input_, drop_p):
-        _, _, hidden = input_.shape
-        if drop_p==0:
-            return input_
-        if drop_p != 1:
-            a = input_[:,:,:int(hidden * drop_p)].clone()
-            b =_reduce(a)
-            return torch.cat((b,input_[:,:,int(hidden * drop_p):]), dim=-1)
-            # _reduce(input_[:,:,:int(hidden * drop_p)], partial=True)
-            # return (input_)
-        else:
-            return _reduce(input_)
+    def symbolic(graph, input_, drop_p, output_buffer=None):
+        # _, _, hidden = input_.shape
+        # if drop_p==0:
+        #     return input_
+        # if drop_p != 1:
+        #     a = input_[:,:,:int(hidden * drop_p)].clone()
+        #     b =_reduce(a)
+        #     return torch.cat((b,input_[:,:,int(hidden * drop_p):]), dim=-1)
+        #     # _reduce(input_[:,:,:int(hidden * drop_p)], partial=True)
+        #     # return (input_)
+        # else:
+        #     return _reduce(input_)
+        return input_
     
     @staticmethod
     def forward(ctx, input_, drop_p):
-        _, _, hidden = input_.shape
+        # _, _, hidden = input_.shape
         ctx.drop_p = drop_p
-        if drop_p != 1:
-            a = input_[:,:,:int(hidden * drop_p)].clone()
-            b =_reduce(a)
-            return torch.cat((b,input_[:,:,int(hidden * drop_p):]), dim=-1)
-            # _reduce(input_[:,:,:int(hidden * drop_p)], partial=True)
-            # return input_
-        else:
-            return _reduce(input_)
+        # if drop_p != 1:
+        #     a = input_[:,:,:int(hidden * drop_p)].clone()
+        #     b =_reduce(a)
+        #     return torch.cat((b,input_[:,:,int(hidden * drop_p):]), dim=-1)
+        #     # _reduce(input_[:,:,:int(hidden * drop_p)], partial=True)
+        #     # return input_
+        # else:
+        #     return _reduce(input_)
+        return input_
         
     @staticmethod
     def backward(ctx, grad_output):
         _, _, hidden = grad_output.shape
         drop_p = ctx.drop_p 
-        # if drop_p != 1:
-        a = grad_output.to(torch.float32)
-        b = a[:,:,:int(hidden * drop_p)].clone() #if drop_p != 1 else a     
-        c = _reduce(b)
-        return torch.cat((c,a[:,:,int(hidden * drop_p):]), dim=-1).to(torch.bfloat16), None
-        # else:
-        #     return _reduce(grad_output.to(torch.float32)).to(torch.bfloat16), None
+        if drop_p == 0.0:
+            call_mark_step()
+            return grad_output, None
+        if drop_p != 1:
+            a = grad_output[:,:,:round(hidden * drop_p)].clone()
+            b = _reduce(a)
+            grad_output[:,:,:round(hidden * drop_p)].copy_(b)#.clone()#.to(torch.float32) #if drop_p != 1 else a    
+
+
+            return grad_output, None #torch.cat((c,grad_output[:,:,round(hidden * drop_p):]), dim=-1), None, None# .to(torch.bfloat16)), dim=-1), None#.to(torch.bfloat16), None
+        else:
+            return _reduce(grad_output), None#.to(torch.float32)).to(torch.bfloat16), None
 
 
 class _CopyToModelParallelRegion(torch.autograd.Function):
