@@ -621,7 +621,8 @@ class _CopyToTensorParallelRegionPartial(torch.autograd.Function):
     def backward(ctx, g_hidden, g_residual):
         _, _, hidden = g_hidden.shape
         drop_p = ctx.drop_p
-        g_hidden[:,:,round(hidden * drop_p):] = g_hidden[:,:,round(hidden * drop_p):] + g_residual[:,:,round(hidden * drop_p):]
+        # g_hidden[:,:,round(hidden * drop_p):] = g_hidden[:,:,round(hidden * drop_p):] + g_residual[:,:,round(hidden * drop_p):]
         _reduce(g_hidden)
-        g_hidden[:,:,:round(hidden * drop_p)] = g_hidden[:,:,:round(hidden * drop_p)] + g_residual[:,:,:round(hidden * drop_p)]
+        g_hidden = g_hidden + g_residual
+        # g_hidden[:,:,:round(hidden * drop_p)] = g_hidden[:,:,:round(hidden * drop_p)] + g_residual[:,:,:round(hidden * drop_p)]
         return g_hidden, None

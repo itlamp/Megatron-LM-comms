@@ -469,31 +469,34 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
             # call_mark_step()
 
         else:
-            if output_buffer is None:
-                a, _ = weight.shape
-                c, d, _ = total_input.shape
-                output = torch.empty((c,d, a), dtype=weight.dtype, device=weight.device)
-                output_main = output[:,:,:split_matmul]
-                output_split = output[:,:,split_matmul:]
-            else:
-                output = output_buffer.get_output_tensor()
-                output_main, output_split = output_buffer.get_output_slices()
+        #     if output_buffer is None:
+        #         a, _ = weight.shape
+        #         c, d, _ = total_input.shape
+        #         output = torch.empty((c,d, a), dtype=weight.dtype, device=weight.device)
+        #         output_main = output[:,:,:split_matmul]
+        #         output_split = output[:,:,split_matmul:]
+        #     else:
+        #         output = output_buffer.get_output_tensor()
+        #         output_main, output_split = output_buffer.get_output_slices()
 
-            if split_matmul > 0:
+        #     if split_matmul > 0:
                                     
-                # Use precomputed weight views if available
-                if weight_main_view is not None and weight_split_view is not None:
-                    torch.matmul(total_input, weight_split_view, out=output_split)
-                    b = torch.matmul(total_input, weight_main_view)
-                else:
-                    torch.matmul(total_input, weight[split_matmul:,:].t(), out=output_split)
-                    b = torch.matmul(total_input, weight[:split_matmul,:].t())
+        #         # Use precomputed weight views if available
+        #         if weight_main_view is not None and weight_split_view is not None:
+        #             torch.matmul(total_input, weight_split_view, out=output_split)
+        #             b = torch.matmul(total_input, weight_main_view)
+        #         else:
+        #             torch.matmul(total_input, weight[split_matmul:,:].t(), out=output_split)
+        #             b = torch.matmul(total_input, weight[:split_matmul,:].t())
                 
-                torch.distributed.all_reduce(b, group=get_tensor_model_parallel_group())
-                output_main.copy_(b)
-            elif split_matmul == -1:
-                output = torch.matmul(total_input, weight.t())
-                torch.distributed.all_reduce(output, group=get_tensor_model_parallel_group())
+        #         torch.distributed.all_reduce(b, group=get_tensor_model_parallel_group())
+        #         output_main.copy_(b)
+        #     elif split_matmul == -1:
+            output = torch.matmul(total_input, weight.t())
+            b = output[:,:,:split_matmul].contiguous()
+            torch.distributed.all_reduce(b, group=get_tensor_model_parallel_group())
+            output[:,:,:split_matmul] = b
+            # torch.distributed.all_reduce(output, group=get_tensor_model_parallel_group())
         if bias is not None:
             output = output + bias
         return output
@@ -1222,7 +1225,7 @@ class RowParallelLinear(torch.nn.Module):
         
         # Pre-initialize weight views for common split points
         self._precompute_common_weight_views(keep_point)
-        self.output_buffer = RowParallelLinearOutputBuffer(4096, 8, hidden, keep_point, self.weight.device, self.weight.dtype)
+        # self.output_buffer = RowParallelLinearOutputBuffer(4096, 8, hidden, keep_point, self.weight.device, self.weight.dtype)
         # Hook adding a default empty _extra_state for state dict
         self._register_load_state_dict_pre_hook(
             lambda state_dict, prefix, *args, **kwargs: state_dict.setdefault(
@@ -1296,9 +1299,9 @@ class RowParallelLinear(torch.nn.Module):
                 grad_output_buffer=None,
                 allreduce_dgrad=allreduce_dgrad,
                 split_matmul=split_point,
-                output_buffer=self.output_buffer,
-                weight_main_view=self.weight_views['main'],
-                weight_split_view=self.weight_views['split'],
+                # output_buffer=self.output_buffer,
+                # weight_main_view=self.weight_views['main'],
+                # weight_split_view=self.weight_views['split'],
             )
         # Without set_buffer since sequence_parallel=False
 
