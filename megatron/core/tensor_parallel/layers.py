@@ -466,6 +466,8 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
 
         if split_matmul == 0:
             output = torch.matmul(total_input, weight.t())
+            output[:,:,:split_matmul] = output[:,:,:split_matmul] *  (get_tensor_model_parallel_world_size() **  (1/2))
+
             # call_mark_step()
 
         else:
@@ -496,6 +498,7 @@ class LinearWithGradAccumulationAndAsyncCommunication(torch.autograd.Function):
             b = output[:,:,:split_matmul].contiguous()
             torch.distributed.all_reduce(b, group=get_tensor_model_parallel_group())
             output[:,:,:split_matmul] = b
+            output[:,:,split_matmul:] = output[:,:,split_matmul:] *  (get_tensor_model_parallel_world_size() **  (1/2))
             # torch.distributed.all_reduce(output, group=get_tensor_model_parallel_group())
         if bias is not None:
             output = output + bias
@@ -1195,8 +1198,9 @@ class RowParallelLinear(torch.nn.Module):
                 )
         setattr(self.weight, 'allreduce', not (self.is_expert and self.expert_parallel))
         
-        # hidden, _ = self.weight.shape
-        # p = config.asynch_p
+        hidden, _ = self.weight.shape
+        p = config.asynch_p
+        keep_point = int(hidden*p)
         # tp_size = get_tensor_model_parallel_world_size()
         # if p != 1:
         #     hidden = round(hidden*p)
@@ -1331,7 +1335,7 @@ class RowParallelLinear(torch.nn.Module):
         hidden, _ = self.weight.shape
         hidden_ = int(hidden*p)
 
-        output = ForwardScaling.apply(output, hidden_, tp_size)
+        # output = ForwardScaling.apply(output, hidden_, tp_size)
         return output, output_bias
 
     def sharded_state_dict(self, prefix='', sharded_offsets=(), metadata=None):

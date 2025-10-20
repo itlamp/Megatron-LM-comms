@@ -442,16 +442,16 @@ class ResidReduceGrad(torch.autograd.Function):
         drop_p = ctx.drop_p
         if drop_p == 0.0:
             call_mark_step()
-            g_output = g_output + g_residual
+            g_output = g_output * (parallel_state.get_tensor_model_parallel_world_size() **  (1/2)) + g_residual
         elif drop_p != 1:
             a = g_output[:,:,:round(hidden * drop_p)].contiguous()
             b = _reduce(a)
             if drop_p > 1/2:
-                g_output[:,:,round(hidden * drop_p):] = g_output[:,:,round(hidden * drop_p):] + g_residual[:,:,round(hidden * drop_p):]
+                g_output[:,:,round(hidden * drop_p):] = (g_output[:,:,round(hidden * drop_p):] * (parallel_state.get_tensor_model_parallel_world_size() **  (1/2)))  + g_residual[:,:,round(hidden * drop_p):]
                 g_output[:,:,:round(hidden * drop_p)] = b + g_residual[:,:,:round(hidden * drop_p)]
             else:
                 g_output[:,:,:round(hidden * drop_p)] = b + g_residual[:,:,:round(hidden * drop_p)]
-                g_output[:,:,round(hidden * drop_p):] = g_output[:,:,round(hidden * drop_p):] + g_residual[:,:,round(hidden * drop_p):]
+                g_output[:,:,round(hidden * drop_p):] = (g_output[:,:,round(hidden * drop_p):] * (parallel_state.get_tensor_model_parallel_world_size() **  (1/2))) + g_residual[:,:,round(hidden * drop_p):]
 
             # g_output[:,:,:round(hidden * drop_p)].copy_(b)#.clone()#.to(torch.float32) #if drop_p != 1 else a    
 
