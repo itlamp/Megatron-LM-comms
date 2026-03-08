@@ -8,6 +8,7 @@ export HL_LAUNCHER_TYPE=mpirun
 export HL_DATA_DIR_ROOT= # Set 
 export HL_DATA_CACHE_DIR= # Set
 export HL_TOKENIZER_MODEL= # Set
+export HL_HOSTSFILE=examples/hostsfile 
 export HL_TRANSFORMER_IMPL=local
 export HL_LOG_INTERVAL=10
 export HL_SAVE_INTERVAL=1000
@@ -33,5 +34,7 @@ export HL_PP=1
 export HL_DP=1
 export HL_TP=8
 export HL_ASYNCH=0.5
+export PATH=/opt/habanalabs/openmpi-5.0.8/bin:$PATH
+export LD_LIBRARY_PATH=/opt/habanalabs/openmpi-5.0.8/lib:$LD_LIBRARY_PATH
 
 bash examples/llama/pretrain_llama.sh

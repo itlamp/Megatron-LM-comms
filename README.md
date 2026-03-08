@@ -70,6 +70,12 @@ cd $MEGATRON_LM_ROOT
 bash examples/llama/run_llama_7B.sh
 ```
 
+### Script arguments (verify before running)
+- Set parallelism args (HL_TP, HL_DP, HL_PP, HL_CP, HL_NUM_NODES, HL_DEVICES_PER_NODE)
+- Set the training dataset (HL_DATA_DIR_ROOT, HL_DATA_CACHE_DIR)
+- To run in a multinode setting, edit examples/hostsfile with the relevant host names. There are currently two lines in the hostsfile, corresponding to two nodes. 
+
+## Speedup branch
 For speedup measurments, switch to the speedup branch (Currently not available, will be published shortly):
 
 ``` 
