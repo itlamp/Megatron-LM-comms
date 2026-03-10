@@ -76,7 +76,13 @@ bash examples/llama/run_llama_7B.sh
 - To run in a multinode setting, edit examples/hostsfile with the relevant host names. There are currently two lines in the hostsfile, corresponding to two nodes. 
 
 ## Speedup branch
-For speedup measurments, switch to the speedup branch (Currently not available, will be published shortly):
+For speedup measurments, switch to the speedup branch. 
+The speedup branch differs from the main branch in the implementation, though not in logic. These changes include:
+- Adding gaudi-specific changes (such as mark_step).
+- Adding preallocated output buffer for RowParallelLinear split matmul operations. 
+- Different treatment of residual connections in the backward pass
+
+To use speedup branch, run
 
 ``` 
 git checkout speedup
